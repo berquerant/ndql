@@ -10,12 +10,12 @@ Zero-dependency, hand-written SQL lexer, recursive-descent / Pratt parser, and A
 
 | File | Responsibility |
 |---|---|
-| `token.go` | `Span`, `Token`, `TokenType` (46 types with `String`/`MarshalText`), and case-insensitive `LookupKeyword`. |
-| `lexer.go` | `Lexer` (`NewLexer`, `NextToken`) scanning identifiers, numbers, strings, operators, delimiters, and comments with byte spans. |
+| `token.go` | `Span` and internal `token`, `tokenType` (46 types), and case-insensitive `lookupKeyword`. |
+| `lexer.go` | Internal `lexer` (`newLexer`, `nextToken`) scanning identifiers, numbers, strings, operators, delimiters, and comments with byte spans. |
 | `ast.go` | `Visitor`, `ASTNode`, `StmtNode`, `ExprNode`, and 17 concrete AST node types with nil-safe `Accept` traversal and readable enum JSON marshaling. |
-| `parser.go` | `ParseSQL` implementing recursive-descent statement parsing, Pratt expression parsing, and recursion depth limiting (`maxParseDepth = 256`). |
+| `parser.go` | Internal `parseSQL` implementing recursive-descent statement parsing, Pratt expression parsing, and recursion depth limiting (`maxParseDepth = 256`). |
 | `parse.go` | Public `Parser` interface, `Node` (`= StmtNode`), `Result`, `SQLParser` (`NewSQLParser`), and sentinel `ErrParse`. |
-| `dump.go` | `Dump` and `TreeDumper` (`DumpModeText`, `DumpModeVerbose`) used by `ndql dry`. |
+| `dump.go` | Public `Dump` and `DumpMode` (`DumpModeText`, `DumpModeVerbose`) backed by internal `treeDumper`, used by `ndql dry`. |
 
 ## Supported Grammar
 
@@ -89,7 +89,7 @@ mise x -- go test -race -cover ./pkg/parse/...
 
 ## Extending the Parser
 
-1. Add any new `TokenType` and keyword mapping in `token.go` (verify no conflict with built-in function names in `pkg/tree/func.go`).
+1. Add any new `tokenType` and keyword mapping in `token.go` (verify no conflict with built-in function names in `pkg/tree/func.go`).
 2. Add the AST struct, `NodeSpan()`, and nil-safe `Accept(v Visitor)` in `ast.go`.
 3. Update `lexer.go` and `parser.go` (register infix precedence in `infixPrecedence()` if adding an operator).
 4. Add unit tests in `*_test.go` and wire the new AST node into `pkg/tree/`.

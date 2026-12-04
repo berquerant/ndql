@@ -6,27 +6,23 @@ import (
 	"unicode/utf8"
 )
 
-// Lexer tokenizes a SQL input string into a stream of Tokens.
-type Lexer struct {
+type lexer struct {
 	input string
 	pos   int
 }
 
-// NewLexer creates a Lexer for the given SQL input string.
-func NewLexer(input string) *Lexer {
-	return &Lexer{input: input}
+func newLexer(input string) *lexer {
+	return &lexer{input: input}
 }
 
-// NextToken scans and returns the next SQL token from the input.
-// When the input is exhausted, it returns TokenEOF with Span{len(input), len(input)}.
-func (l *Lexer) NextToken() Token {
+func (l *lexer) nextToken() token {
 	if tok, ok := l.skipWhitespaceAndComments(); ok {
 		return tok
 	}
 
 	if l.pos >= len(l.input) {
-		return Token{
-			Type: TokenEOF,
+		return token{
+			Type: tokenEOF,
 			Span: Span{Start: l.pos, End: l.pos},
 		}
 	}
@@ -41,43 +37,43 @@ func (l *Lexer) NextToken() Token {
 		return l.readBacktickIdent()
 	case '+':
 		l.pos++
-		return Token{Type: TokenPlus, Literal: "+", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenPlus, Literal: "+", Span: Span{Start: start, End: l.pos}}
 	case '-':
 		l.pos++
-		return Token{Type: TokenMinus, Literal: "-", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenMinus, Literal: "-", Span: Span{Start: start, End: l.pos}}
 	case '*':
 		l.pos++
-		return Token{Type: TokenStar, Literal: "*", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenStar, Literal: "*", Span: Span{Start: start, End: l.pos}}
 	case '/':
 		l.pos++
-		return Token{Type: TokenSlash, Literal: "/", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenSlash, Literal: "/", Span: Span{Start: start, End: l.pos}}
 	case '%':
 		l.pos++
-		return Token{Type: TokenPercent, Literal: "%", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenPercent, Literal: "%", Span: Span{Start: start, End: l.pos}}
 	case '~':
 		l.pos++
-		return Token{Type: TokenTilde, Literal: "~", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenTilde, Literal: "~", Span: Span{Start: start, End: l.pos}}
 	case '=':
 		l.pos++
-		return Token{Type: TokenEq, Literal: "=", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenEq, Literal: "=", Span: Span{Start: start, End: l.pos}}
 	case '(':
 		l.pos++
-		return Token{Type: TokenLParen, Literal: "(", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenLParen, Literal: "(", Span: Span{Start: start, End: l.pos}}
 	case ')':
 		l.pos++
-		return Token{Type: TokenRParen, Literal: ")", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenRParen, Literal: ")", Span: Span{Start: start, End: l.pos}}
 	case ',':
 		l.pos++
-		return Token{Type: TokenComma, Literal: ",", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenComma, Literal: ",", Span: Span{Start: start, End: l.pos}}
 	case ';':
 		l.pos++
-		return Token{Type: TokenSemicolon, Literal: ";", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenSemicolon, Literal: ";", Span: Span{Start: start, End: l.pos}}
 	case '.':
 		if l.pos+1 < len(l.input) && isASCIIDigit(l.input[l.pos+1]) {
 			return l.readNumber()
 		}
 		l.pos++
-		return Token{Type: TokenDot, Literal: ".", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenDot, Literal: ".", Span: Span{Start: start, End: l.pos}}
 	case '<':
 		return l.readLessThan()
 	case '>':
@@ -85,10 +81,10 @@ func (l *Lexer) NextToken() Token {
 	case '!':
 		if l.pos+1 < len(l.input) && l.input[l.pos+1] == '=' {
 			l.pos += 2
-			return Token{Type: TokenNE, Literal: "!=", Span: Span{Start: start, End: l.pos}}
+			return token{Type: tokenNE, Literal: "!=", Span: Span{Start: start, End: l.pos}}
 		}
 		l.pos++
-		return Token{Type: TokenIllegal, Literal: "!", Span: Span{Start: start, End: l.pos}}
+		return token{Type: tokenIllegal, Literal: "!", Span: Span{Start: start, End: l.pos}}
 	}
 
 	if isASCIIDigit(ch) {
@@ -101,16 +97,16 @@ func (l *Lexer) NextToken() Token {
 	}
 
 	l.pos += width
-	return Token{
-		Type:    TokenIllegal,
+	return token{
+		Type:    tokenIllegal,
 		Literal: l.input[start:l.pos],
 		Span:    Span{Start: start, End: l.pos},
 	}
 }
 
 // skipWhitespaceAndComments advances past spaces, tabs, newlines, and SQL comments.
-// It returns a TokenIllegal if an unterminated block comment is encountered.
-func (l *Lexer) skipWhitespaceAndComments() (Token, bool) {
+// It returns a tokenIllegal if an unterminated block comment is encountered.
+func (l *lexer) skipWhitespaceAndComments() (token, bool) {
 	for l.pos < len(l.input) {
 		ch := l.input[l.pos]
 		if isSpaceByte(ch) {
@@ -143,8 +139,8 @@ func (l *Lexer) skipWhitespaceAndComments() (Token, bool) {
 			}
 			if !closed {
 				l.pos = len(l.input)
-				return Token{
-					Type:    TokenIllegal,
+				return token{
+					Type:    tokenIllegal,
 					Literal: "unterminated block comment",
 					Span:    Span{Start: start, End: l.pos},
 				}, true
@@ -153,51 +149,51 @@ func (l *Lexer) skipWhitespaceAndComments() (Token, bool) {
 		}
 		break
 	}
-	return Token{}, false
+	return token{}, false
 }
 
-func (l *Lexer) skipLine() {
+func (l *lexer) skipLine() {
 	for l.pos < len(l.input) && l.input[l.pos] != '\n' {
 		l.pos++
 	}
 }
 
-func (l *Lexer) readLessThan() Token {
+func (l *lexer) readLessThan() token {
 	start := l.pos
 	if l.pos+1 < len(l.input) {
 		switch l.input[l.pos+1] {
 		case '=':
 			l.pos += 2
-			return Token{Type: TokenLE, Literal: "<=", Span: Span{Start: start, End: l.pos}}
+			return token{Type: tokenLE, Literal: "<=", Span: Span{Start: start, End: l.pos}}
 		case '>':
 			l.pos += 2
-			return Token{Type: TokenNE, Literal: "<>", Span: Span{Start: start, End: l.pos}}
+			return token{Type: tokenNE, Literal: "<>", Span: Span{Start: start, End: l.pos}}
 		case '<':
 			l.pos += 2
-			return Token{Type: TokenLShift, Literal: "<<", Span: Span{Start: start, End: l.pos}}
+			return token{Type: tokenLShift, Literal: "<<", Span: Span{Start: start, End: l.pos}}
 		}
 	}
 	l.pos++
-	return Token{Type: TokenLT, Literal: "<", Span: Span{Start: start, End: l.pos}}
+	return token{Type: tokenLT, Literal: "<", Span: Span{Start: start, End: l.pos}}
 }
 
-func (l *Lexer) readGreaterThan() Token {
+func (l *lexer) readGreaterThan() token {
 	start := l.pos
 	if l.pos+1 < len(l.input) {
 		switch l.input[l.pos+1] {
 		case '=':
 			l.pos += 2
-			return Token{Type: TokenGE, Literal: ">=", Span: Span{Start: start, End: l.pos}}
+			return token{Type: tokenGE, Literal: ">=", Span: Span{Start: start, End: l.pos}}
 		case '>':
 			l.pos += 2
-			return Token{Type: TokenRShift, Literal: ">>", Span: Span{Start: start, End: l.pos}}
+			return token{Type: tokenRShift, Literal: ">>", Span: Span{Start: start, End: l.pos}}
 		}
 	}
 	l.pos++
-	return Token{Type: TokenGT, Literal: ">", Span: Span{Start: start, End: l.pos}}
+	return token{Type: tokenGT, Literal: ">", Span: Span{Start: start, End: l.pos}}
 }
 
-func (l *Lexer) readIdent() Token {
+func (l *lexer) readIdent() token {
 	start := l.pos
 	for l.pos < len(l.input) {
 		r, width := utf8.DecodeRuneInString(l.input[l.pos:])
@@ -207,14 +203,14 @@ func (l *Lexer) readIdent() Token {
 		l.pos += width
 	}
 	lit := l.input[start:l.pos]
-	return Token{
-		Type:    LookupKeyword(lit),
+	return token{
+		Type:    lookupKeyword(lit),
 		Literal: lit,
 		Span:    Span{Start: start, End: l.pos},
 	}
 }
 
-func (l *Lexer) readBacktickIdent() Token {
+func (l *lexer) readBacktickIdent() token {
 	start := l.pos
 	l.pos++ // skip opening backtick
 	var b strings.Builder
@@ -228,14 +224,14 @@ func (l *Lexer) readBacktickIdent() Token {
 			}
 			l.pos++ // skip closing backtick
 			if b.Len() == 0 {
-				return Token{
-					Type:    TokenIllegal,
+				return token{
+					Type:    tokenIllegal,
 					Literal: "empty quoted identifier",
 					Span:    Span{Start: start, End: l.pos},
 				}
 			}
-			return Token{
-				Type:    TokenIdent,
+			return token{
+				Type:    tokenIdent,
 				Literal: b.String(),
 				Span:    Span{Start: start, End: l.pos},
 			}
@@ -243,14 +239,14 @@ func (l *Lexer) readBacktickIdent() Token {
 		b.WriteByte(ch)
 		l.pos++
 	}
-	return Token{
-		Type:    TokenIllegal,
+	return token{
+		Type:    tokenIllegal,
 		Literal: "unterminated quoted identifier",
 		Span:    Span{Start: start, End: l.pos},
 	}
 }
 
-func (l *Lexer) readString(quote byte) Token {
+func (l *lexer) readString(quote byte) token {
 	start := l.pos
 	l.pos++ // skip opening quote
 	var b strings.Builder
@@ -259,8 +255,8 @@ func (l *Lexer) readString(quote byte) Token {
 		if ch == '\\' {
 			if l.pos+1 >= len(l.input) {
 				l.pos++
-				return Token{
-					Type:    TokenIllegal,
+				return token{
+					Type:    tokenIllegal,
 					Literal: "unterminated string literal",
 					Span:    Span{Start: start, End: l.pos},
 				}
@@ -298,8 +294,8 @@ func (l *Lexer) readString(quote byte) Token {
 				continue
 			}
 			l.pos++ // skip closing quote
-			return Token{
-				Type:    TokenString,
+			return token{
+				Type:    tokenString,
 				Literal: b.String(),
 				Span:    Span{Start: start, End: l.pos},
 			}
@@ -307,14 +303,14 @@ func (l *Lexer) readString(quote byte) Token {
 		b.WriteByte(ch)
 		l.pos++
 	}
-	return Token{
-		Type:    TokenIllegal,
+	return token{
+		Type:    tokenIllegal,
 		Literal: "unterminated string literal",
 		Span:    Span{Start: start, End: l.pos},
 	}
 }
 
-func (l *Lexer) readNumber() Token {
+func (l *lexer) readNumber() token {
 	start := l.pos
 	isFloat := false
 
@@ -341,19 +337,19 @@ func (l *Lexer) readNumber() Token {
 			l.pos++
 		}
 		if l.pos == expStart {
-			return Token{
-				Type:    TokenIllegal,
+			return token{
+				Type:    tokenIllegal,
 				Literal: l.input[start:l.pos],
 				Span:    Span{Start: start, End: l.pos},
 			}
 		}
 	}
 
-	tokType := TokenInt
+	tokType := tokenInt
 	if isFloat {
-		tokType = TokenFloat
+		tokType = tokenFloat
 	}
-	return Token{
+	return token{
 		Type:    tokType,
 		Literal: l.input[start:l.pos],
 		Span:    Span{Start: start, End: l.pos},

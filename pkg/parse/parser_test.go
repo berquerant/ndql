@@ -1,22 +1,21 @@
-package parse_test
+package parse
 
 import (
 	"math"
 	"strings"
 	"testing"
 
-	"github.com/berquerant/ndql/pkg/parse"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func parseOneSelect(t *testing.T, query string) *parse.SelectStmt {
+func parseOneSelect(t *testing.T, query string) *SelectStmt {
 	t.Helper()
-	stmts, err := parse.ParseSQL(query)
+	stmts, err := parseSQL(query)
 	require.NoError(t, err, "query=%q", query)
 	require.Len(t, stmts, 1, "query=%q", query)
-	sel, ok := stmts[0].(*parse.SelectStmt)
-	require.True(t, ok, "expected *parse.SelectStmt")
+	sel, ok := stmts[0].(*SelectStmt)
+	require.True(t, ok, "expected *SelectStmt")
 	return sel
 }
 
@@ -35,16 +34,16 @@ func TestParseSQLSelectBasics(t *testing.T) {
 		require.Len(t, sel.Fields, 1)
 		assert.True(t, sel.Fields[0].Wildcard)
 		assert.Nil(t, sel.From)
-		bin, ok := sel.Where.(*parse.BinaryExpr)
+		bin, ok := sel.Where.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpGT, bin.Op)
+		assert.Equal(t, OpGT, bin.Op)
 	})
 
 	t.Run("from subquery with and without alias", func(t *testing.T) {
 		sel := parseOneSelect(t, "select t1.k1 as k10 from (select *) as t1")
 		require.Len(t, sel.Fields, 1)
 		assert.Equal(t, "k10", sel.Fields[0].Alias)
-		col, ok := sel.Fields[0].Expr.(*parse.ColumnNameExpr)
+		col, ok := sel.Fields[0].Expr.(*ColumnNameExpr)
 		require.True(t, ok)
 		assert.Equal(t, "t1", col.Table)
 		assert.Equal(t, "k1", col.Name)
@@ -68,11 +67,11 @@ func TestParseSQLSelectBasics(t *testing.T) {
 	})
 
 	t.Run("multiple statements and empty statements", func(t *testing.T) {
-		stmts, err := parse.ParseSQL("; select 1; select 2 ; ;")
+		stmts, err := parseSQL("; select 1; select 2 ; ;")
 		require.NoError(t, err)
 		require.Len(t, stmts, 2)
 
-		empty, err := parse.ParseSQL("  -- comment only\n ; ")
+		empty, err := parseSQL("  -- comment only\n ; ")
 		require.NoError(t, err)
 		assert.Empty(t, empty)
 	})
@@ -91,106 +90,106 @@ func TestParseSQLPrecedence(t *testing.T) {
 	t.Run("arithmetic precedence", func(t *testing.T) {
 		// 1 + 2 * 3 -> 1 + (2 * 3)
 		sel := parseOneSelect(t, "select 1 + 2 * 3")
-		add, ok := sel.Fields[0].Expr.(*parse.BinaryExpr)
+		add, ok := sel.Fields[0].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpPlus, add.Op)
-		mul, ok := add.Right.(*parse.BinaryExpr)
+		assert.Equal(t, OpPlus, add.Op)
+		mul, ok := add.Right.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpMul, mul.Op)
+		assert.Equal(t, OpMul, mul.Op)
 	})
 
 	t.Run("logical precedence OR < XOR < AND", func(t *testing.T) {
 		// a OR b XOR c AND d -> a OR (b XOR (c AND d))
 		sel := parseOneSelect(t, "select a or b xor c and d")
-		orExpr, ok := sel.Fields[0].Expr.(*parse.BinaryExpr)
+		orExpr, ok := sel.Fields[0].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpOr, orExpr.Op)
-		xorExpr, ok := orExpr.Right.(*parse.BinaryExpr)
+		assert.Equal(t, OpOr, orExpr.Op)
+		xorExpr, ok := orExpr.Right.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpXor, xorExpr.Op)
-		andExpr, ok := xorExpr.Right.(*parse.BinaryExpr)
+		assert.Equal(t, OpXor, xorExpr.Op)
+		andExpr, ok := xorExpr.Right.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpAnd, andExpr.Op)
+		assert.Equal(t, OpAnd, andExpr.Op)
 	})
 
 	t.Run("NOT precedence between AND and comparison", func(t *testing.T) {
 		// NOT a = 1 AND b -> (NOT (a = 1)) AND b
 		sel := parseOneSelect(t, "select not a = 1 and b")
-		andExpr, ok := sel.Fields[0].Expr.(*parse.BinaryExpr)
+		andExpr, ok := sel.Fields[0].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpAnd, andExpr.Op)
-		notExpr, ok := andExpr.Left.(*parse.UnaryExpr)
+		assert.Equal(t, OpAnd, andExpr.Op)
+		notExpr, ok := andExpr.Left.(*UnaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.UnaryNot, notExpr.Op)
-		eqExpr, ok := notExpr.Expr.(*parse.BinaryExpr)
+		assert.Equal(t, UnaryNot, notExpr.Op)
+		eqExpr, ok := notExpr.Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpEQ, eqExpr.Op)
+		assert.Equal(t, OpEQ, eqExpr.Op)
 	})
 
 	t.Run("BETWEEN AND does not swallow outer logical AND", func(t *testing.T) {
 		sel := parseOneSelect(t, "select k1 between 1 + 1 and 2 * 3 and k2 > 0")
-		andExpr, ok := sel.Fields[0].Expr.(*parse.BinaryExpr)
+		andExpr, ok := sel.Fields[0].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpAnd, andExpr.Op)
-		bt, ok := andExpr.Left.(*parse.BetweenExpr)
+		assert.Equal(t, OpAnd, andExpr.Op)
+		bt, ok := andExpr.Left.(*BetweenExpr)
 		require.True(t, ok)
 		assert.False(t, bt.Not)
-		assert.IsType(t, &parse.BinaryExpr{}, bt.Left)
-		assert.IsType(t, &parse.BinaryExpr{}, bt.Right)
-		gt, ok := andExpr.Right.(*parse.BinaryExpr)
+		assert.IsType(t, &BinaryExpr{}, bt.Left)
+		assert.IsType(t, &BinaryExpr{}, bt.Right)
+		gt, ok := andExpr.Right.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpGT, gt.Op)
+		assert.Equal(t, OpGT, gt.Op)
 	})
 
 	t.Run("unary minus binds tighter than add and shift", func(t *testing.T) {
 		sel := parseOneSelect(t, "select -k1 + 2, ~k1 << 1")
-		add, ok := sel.Fields[0].Expr.(*parse.BinaryExpr)
+		add, ok := sel.Fields[0].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpPlus, add.Op)
-		assert.IsType(t, &parse.UnaryExpr{}, add.Left)
+		assert.Equal(t, OpPlus, add.Op)
+		assert.IsType(t, &UnaryExpr{}, add.Left)
 
-		sh, ok := sel.Fields[1].Expr.(*parse.BinaryExpr)
+		sh, ok := sel.Fields[1].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpLShift, sh.Op)
-		assert.IsType(t, &parse.UnaryExpr{}, sh.Left)
+		assert.Equal(t, OpLShift, sh.Op)
+		assert.IsType(t, &UnaryExpr{}, sh.Left)
 	})
 
 	t.Run("chained unary operators", func(t *testing.T) {
 		sel := parseOneSelect(t, "select not not k1, --k1")
-		outerNot, ok := sel.Fields[0].Expr.(*parse.UnaryExpr)
+		outerNot, ok := sel.Fields[0].Expr.(*UnaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.UnaryNot, outerNot.Op)
-		innerNot, ok := outerNot.Expr.(*parse.UnaryExpr)
+		assert.Equal(t, UnaryNot, outerNot.Op)
+		innerNot, ok := outerNot.Expr.(*UnaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.UnaryNot, innerNot.Op)
+		assert.Equal(t, UnaryNot, innerNot.Op)
 
-		outerMinus, ok := sel.Fields[1].Expr.(*parse.UnaryExpr)
+		outerMinus, ok := sel.Fields[1].Expr.(*UnaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.UnaryMinus, outerMinus.Op)
-		innerMinus, ok := outerMinus.Expr.(*parse.UnaryExpr)
+		assert.Equal(t, UnaryMinus, outerMinus.Op)
+		innerMinus, ok := outerMinus.Expr.(*UnaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.UnaryMinus, innerMinus.Op)
+		assert.Equal(t, UnaryMinus, innerMinus.Op)
 	})
 
 	t.Run("left associativity and shift vs add precedence", func(t *testing.T) {
 		// 1 - 2 - 3 -> (1 - 2) - 3
 		sel := parseOneSelect(t, "select 1 - 2 - 3, 1 + 2 << 3")
-		outerSub, ok := sel.Fields[0].Expr.(*parse.BinaryExpr)
+		outerSub, ok := sel.Fields[0].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpMinus, outerSub.Op)
-		innerSub, ok := outerSub.Left.(*parse.BinaryExpr)
+		assert.Equal(t, OpMinus, outerSub.Op)
+		innerSub, ok := outerSub.Left.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpMinus, innerSub.Op)
-		assert.Equal(t, int64(3), outerSub.Right.(*parse.ValueExpr).IntVal)
+		assert.Equal(t, OpMinus, innerSub.Op)
+		assert.Equal(t, int64(3), outerSub.Right.(*ValueExpr).IntVal)
 
 		// 1 + 2 << 3 -> (1 + 2) << 3
-		shift, ok := sel.Fields[1].Expr.(*parse.BinaryExpr)
+		shift, ok := sel.Fields[1].Expr.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpLShift, shift.Op)
-		add, ok := shift.Left.(*parse.BinaryExpr)
+		assert.Equal(t, OpLShift, shift.Op)
+		add, ok := shift.Left.(*BinaryExpr)
 		require.True(t, ok)
-		assert.Equal(t, parse.OpPlus, add.Op)
-		assert.Equal(t, int64(3), shift.Right.(*parse.ValueExpr).IntVal)
+		assert.Equal(t, OpPlus, add.Op)
+		assert.Equal(t, int64(3), shift.Right.(*ValueExpr).IntVal)
 	})
 }
 
@@ -199,24 +198,24 @@ func TestParseSQLPredicatesAndCase(t *testing.T) {
 		sel := parseOneSelect(t, "select k1 is null, k1 is not null, k1 is true, k1 is not true, k1 is false, k1 is not false")
 		require.Len(t, sel.Fields, 6)
 
-		isN := sel.Fields[0].Expr.(*parse.IsNullExpr)
+		isN := sel.Fields[0].Expr.(*IsNullExpr)
 		assert.False(t, isN.Not)
-		isNN := sel.Fields[1].Expr.(*parse.IsNullExpr)
+		isNN := sel.Fields[1].Expr.(*IsNullExpr)
 		assert.True(t, isNN.Not)
 
-		isT := sel.Fields[2].Expr.(*parse.IsTruthExpr)
+		isT := sel.Fields[2].Expr.(*IsTruthExpr)
 		assert.True(t, isT.True)
 		assert.False(t, isT.Not)
 
-		isNT := sel.Fields[3].Expr.(*parse.IsTruthExpr)
+		isNT := sel.Fields[3].Expr.(*IsTruthExpr)
 		assert.True(t, isNT.True)
 		assert.True(t, isNT.Not)
 
-		isF := sel.Fields[4].Expr.(*parse.IsTruthExpr)
+		isF := sel.Fields[4].Expr.(*IsTruthExpr)
 		assert.False(t, isF.True)
 		assert.False(t, isF.Not)
 
-		isNF := sel.Fields[5].Expr.(*parse.IsTruthExpr)
+		isNF := sel.Fields[5].Expr.(*IsTruthExpr)
 		assert.False(t, isNF.True)
 		assert.True(t, isNF.Not)
 	})
@@ -225,23 +224,23 @@ func TestParseSQLPredicatesAndCase(t *testing.T) {
 		sel := parseOneSelect(t, `select k1 in (1, 2), k1 not in (3), k1 not between 0 and 1, k1 not like 'a%', k1 not regexp '^a', k1 rlike 'b'`)
 		require.Len(t, sel.Fields, 6)
 
-		in1 := sel.Fields[0].Expr.(*parse.InExpr)
+		in1 := sel.Fields[0].Expr.(*InExpr)
 		assert.False(t, in1.Not)
 		assert.Len(t, in1.List, 2)
 
-		in2 := sel.Fields[1].Expr.(*parse.InExpr)
+		in2 := sel.Fields[1].Expr.(*InExpr)
 		assert.True(t, in2.Not)
 
-		bt := sel.Fields[2].Expr.(*parse.BetweenExpr)
+		bt := sel.Fields[2].Expr.(*BetweenExpr)
 		assert.True(t, bt.Not)
 
-		lk := sel.Fields[3].Expr.(*parse.LikeExpr)
+		lk := sel.Fields[3].Expr.(*LikeExpr)
 		assert.True(t, lk.Not)
 
-		rx := sel.Fields[4].Expr.(*parse.RegexpExpr)
+		rx := sel.Fields[4].Expr.(*RegexpExpr)
 		assert.True(t, rx.Not)
 
-		rl := sel.Fields[5].Expr.(*parse.RegexpExpr)
+		rl := sel.Fields[5].Expr.(*RegexpExpr)
 		assert.False(t, rl.Not)
 	})
 
@@ -249,12 +248,12 @@ func TestParseSQLPredicatesAndCase(t *testing.T) {
 		sel := parseOneSelect(t, `select case k1 when 1 then "one" else "other" end, case when k1 > 0 then 1 end`)
 		require.Len(t, sel.Fields, 2)
 
-		c1 := sel.Fields[0].Expr.(*parse.CaseExpr)
+		c1 := sel.Fields[0].Expr.(*CaseExpr)
 		assert.NotNil(t, c1.Value)
 		require.Len(t, c1.WhenClauses, 1)
 		assert.NotNil(t, c1.Else)
 
-		c2 := sel.Fields[1].Expr.(*parse.CaseExpr)
+		c2 := sel.Fields[1].Expr.(*CaseExpr)
 		assert.Nil(t, c2.Value)
 		require.Len(t, c2.WhenClauses, 1)
 		assert.Nil(t, c2.Else)
@@ -264,19 +263,19 @@ func TestParseSQLPredicatesAndCase(t *testing.T) {
 		sel := parseOneSelect(t, `select null, true, false, 42, 18446744073709551615, 99999999999999999999999, 1.5, "str", e(), if(k1 > 0, 1, 2), replace(k1, "a", "b"), trim(k1), format("%d", k1)`)
 		require.Len(t, sel.Fields, 13)
 
-		assert.Equal(t, parse.ValueNull, sel.Fields[0].Expr.(*parse.ValueExpr).Kind)
-		assert.True(t, sel.Fields[1].Expr.(*parse.ValueExpr).BoolVal)
-		assert.False(t, sel.Fields[2].Expr.(*parse.ValueExpr).BoolVal)
-		assert.Equal(t, int64(42), sel.Fields[3].Expr.(*parse.ValueExpr).IntVal)
-		assert.Equal(t, uint64(math.MaxUint64), sel.Fields[4].Expr.(*parse.ValueExpr).UintVal)
-		assert.Equal(t, parse.ValueFloat, sel.Fields[5].Expr.(*parse.ValueExpr).Kind)
-		assert.Equal(t, 1.5, sel.Fields[6].Expr.(*parse.ValueExpr).FloatVal)
-		assert.Equal(t, "str", sel.Fields[7].Expr.(*parse.ValueExpr).StrVal)
-		assert.Empty(t, sel.Fields[8].Expr.(*parse.FuncCallExpr).Args)
-		assert.Equal(t, "if", sel.Fields[9].Expr.(*parse.FuncCallExpr).LowerName())
-		assert.Equal(t, "replace", sel.Fields[10].Expr.(*parse.FuncCallExpr).LowerName())
-		assert.Equal(t, "trim", sel.Fields[11].Expr.(*parse.FuncCallExpr).LowerName())
-		assert.Equal(t, "format", sel.Fields[12].Expr.(*parse.FuncCallExpr).LowerName())
+		assert.Equal(t, ValueNull, sel.Fields[0].Expr.(*ValueExpr).Kind)
+		assert.True(t, sel.Fields[1].Expr.(*ValueExpr).BoolVal)
+		assert.False(t, sel.Fields[2].Expr.(*ValueExpr).BoolVal)
+		assert.Equal(t, int64(42), sel.Fields[3].Expr.(*ValueExpr).IntVal)
+		assert.Equal(t, uint64(math.MaxUint64), sel.Fields[4].Expr.(*ValueExpr).UintVal)
+		assert.Equal(t, ValueFloat, sel.Fields[5].Expr.(*ValueExpr).Kind)
+		assert.Equal(t, 1.5, sel.Fields[6].Expr.(*ValueExpr).FloatVal)
+		assert.Equal(t, "str", sel.Fields[7].Expr.(*ValueExpr).StrVal)
+		assert.Empty(t, sel.Fields[8].Expr.(*FuncCallExpr).Args)
+		assert.Equal(t, "if", sel.Fields[9].Expr.(*FuncCallExpr).LowerName())
+		assert.Equal(t, "replace", sel.Fields[10].Expr.(*FuncCallExpr).LowerName())
+		assert.Equal(t, "trim", sel.Fields[11].Expr.(*FuncCallExpr).LowerName())
+		assert.Equal(t, "format", sel.Fields[12].Expr.(*FuncCallExpr).LowerName())
 	})
 }
 
@@ -309,9 +308,9 @@ func TestParseSQLErrors(t *testing.T) {
 		{"excessive nesting depth", "SELECT " + strings.Repeat("(", 300) + "1" + strings.Repeat(")", 300)},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			_, err := parse.ParseSQL(tc.query)
+			_, err := parseSQL(tc.query)
 			require.Error(t, err)
-			assert.ErrorIs(t, err, parse.ErrParse)
+			assert.ErrorIs(t, err, ErrParse)
 		})
 	}
 }

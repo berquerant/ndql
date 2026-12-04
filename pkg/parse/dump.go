@@ -24,11 +24,10 @@ func Dump(w io.Writer, n ASTNode, indentString string, mode DumpMode) {
 	if n == nil {
 		return
 	}
-	n.Accept(NewTreeDumper(w, indentString, mode))
+	n.Accept(newTreeDumper(w, indentString, mode))
 }
 
-// TreeDumper implements Visitor to render an ASTNode tree line by line.
-type TreeDumper struct {
+type treeDumper struct {
 	w            io.Writer
 	nodeIndex    int
 	indentLevel  int
@@ -36,16 +35,15 @@ type TreeDumper struct {
 	mode         DumpMode
 }
 
-// NewTreeDumper creates a TreeDumper writing to w with the given indent string and mode.
-func NewTreeDumper(w io.Writer, indentString string, mode DumpMode) *TreeDumper {
-	return &TreeDumper{
+func newTreeDumper(w io.Writer, indentString string, mode DumpMode) *treeDumper {
+	return &treeDumper{
 		w:            w,
 		indentString: indentString,
 		mode:         mode,
 	}
 }
 
-func (d *TreeDumper) print(n ASTNode) {
+func (d *treeDumper) print(n ASTNode) {
 	indent := strings.Repeat(d.indentString, d.indentLevel)
 	output := fmt.Sprintf("%05d:%03d:%s:%T:",
 		d.nodeIndex, d.indentLevel, indent, n,
@@ -68,12 +66,11 @@ func (d *TreeDumper) print(n ASTNode) {
 	_, _ = fmt.Fprintln(d.w, output)
 }
 
-func (d TreeDumper) trace(msg string) {
+func (d treeDumper) trace(msg string) {
 	logx.Trace(msg, slog.Int("index", d.nodeIndex), slog.Int("indent", d.indentLevel))
 }
 
-// Enter prints the current node and increases indentation for its children.
-func (d *TreeDumper) Enter(n ASTNode) bool {
+func (d *treeDumper) Enter(n ASTNode) bool {
 	d.trace("Enter")
 	d.print(n)
 	d.nodeIndex++
@@ -81,8 +78,7 @@ func (d *TreeDumper) Enter(n ASTNode) bool {
 	return false
 }
 
-// Leave decreases indentation after visiting a node's children.
-func (d *TreeDumper) Leave(_ ASTNode) {
+func (d *treeDumper) Leave(_ ASTNode) {
 	d.trace("Leave")
 	d.indentLevel--
 }

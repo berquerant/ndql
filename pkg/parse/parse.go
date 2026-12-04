@@ -10,10 +10,9 @@ type Parser interface {
 // Node represents a top-level parsed SQL statement.
 type Node = StmtNode
 
-// Result holds the parsed statements and any warnings produced during parsing.
+// Result holds the parsed SQL statement AST nodes.
 type Result struct {
 	Nodes []Node
-	Warns []error
 }
 
 // SQLParser implements Parser using the built-in hand-written SQL parser.
@@ -31,7 +30,7 @@ var ErrParse = errors.New("ParseError")
 
 // Parse parses s into a Result containing the parsed SQL statement AST nodes.
 func (*SQLParser) Parse(s string) (*Result, error) {
-	nodes, err := ParseSQL(s)
+	nodes, err := parseSQL(s)
 	if err != nil {
 		return nil, err
 	}

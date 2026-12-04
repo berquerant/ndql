@@ -8,167 +8,157 @@ type Span struct {
 	End   int `json:"end"`
 }
 
-// TokenType identifies the lexical category of a SQL token.
-type TokenType int
+type tokenType int
 
 const (
-	TokenIllegal TokenType = iota
-	TokenEOF
+	tokenIllegal tokenType = iota
+	tokenEOF
 
 	// Identifiers and literals.
-	TokenIdent
-	TokenInt
-	TokenFloat
-	TokenString
+	tokenIdent
+	tokenInt
+	tokenFloat
+	tokenString
 
 	// Arithmetic and bitwise operators.
-	TokenPlus    // +
-	TokenMinus   // -
-	TokenStar    // *
-	TokenSlash   // /
-	TokenPercent // %
-	TokenLShift  // <<
-	TokenRShift  // >>
-	TokenTilde   // ~
+	tokenPlus    // +
+	tokenMinus   // -
+	tokenStar    // *
+	tokenSlash   // /
+	tokenPercent // %
+	tokenLShift  // <<
+	tokenRShift  // >>
+	tokenTilde   // ~
 
 	// Comparison operators.
-	TokenEq // =
-	TokenNE // <> or !=
-	TokenLT // <
-	TokenLE // <=
-	TokenGT // >
-	TokenGE // >=
+	tokenEq // =
+	tokenNE // <> or !=
+	tokenLT // <
+	tokenLE // <=
+	tokenGT // >
+	tokenGE // >=
 
 	// Delimiters.
-	TokenLParen    // (
-	TokenRParen    // )
-	TokenComma     // ,
-	TokenDot       // .
-	TokenSemicolon // ;
+	tokenLParen    // (
+	tokenRParen    // )
+	tokenComma     // ,
+	tokenDot       // .
+	tokenSemicolon // ;
 
 	// Keywords.
-	TokenSelect
-	TokenFrom
-	TokenWhere
-	TokenAs
-	TokenAnd
-	TokenOr
-	TokenXor
-	TokenNot
-	TokenIs
-	TokenIn
-	TokenBetween
-	TokenLike
-	TokenRegexp // REGEXP or RLIKE
-	TokenCase
-	TokenWhen
-	TokenThen
-	TokenElse
-	TokenEnd
-	TokenNull
-	TokenTrue
-	TokenFalse
+	tokenSelect
+	tokenFrom
+	tokenWhere
+	tokenAs
+	tokenAnd
+	tokenOr
+	tokenXor
+	tokenNot
+	tokenIs
+	tokenIn
+	tokenBetween
+	tokenLike
+	tokenRegexp // REGEXP or RLIKE
+	tokenCase
+	tokenWhen
+	tokenThen
+	tokenElse
+	tokenEnd
+	tokenNull
+	tokenTrue
+	tokenFalse
 )
 
-var tokenTypeNames = map[TokenType]string{
-	TokenIllegal:   "ILLEGAL",
-	TokenEOF:       "EOF",
-	TokenIdent:     "IDENT",
-	TokenInt:       "INT",
-	TokenFloat:     "FLOAT",
-	TokenString:    "STRING",
-	TokenPlus:      "+",
-	TokenMinus:     "-",
-	TokenStar:      "*",
-	TokenSlash:     "/",
-	TokenPercent:   "%",
-	TokenLShift:    "<<",
-	TokenRShift:    ">>",
-	TokenTilde:     "~",
-	TokenEq:        "=",
-	TokenNE:        "<>",
-	TokenLT:        "<",
-	TokenLE:        "<=",
-	TokenGT:        ">",
-	TokenGE:        ">=",
-	TokenLParen:    "(",
-	TokenRParen:    ")",
-	TokenComma:     ",",
-	TokenDot:       ".",
-	TokenSemicolon: ";",
-	TokenSelect:    "SELECT",
-	TokenFrom:      "FROM",
-	TokenWhere:     "WHERE",
-	TokenAs:        "AS",
-	TokenAnd:       "AND",
-	TokenOr:        "OR",
-	TokenXor:       "XOR",
-	TokenNot:       "NOT",
-	TokenIs:        "IS",
-	TokenIn:        "IN",
-	TokenBetween:   "BETWEEN",
-	TokenLike:      "LIKE",
-	TokenRegexp:    "REGEXP",
-	TokenCase:      "CASE",
-	TokenWhen:      "WHEN",
-	TokenThen:      "THEN",
-	TokenElse:      "ELSE",
-	TokenEnd:       "END",
-	TokenNull:      "NULL",
-	TokenTrue:      "TRUE",
-	TokenFalse:     "FALSE",
+var tokenTypeNames = map[tokenType]string{
+	tokenIllegal:   "ILLEGAL",
+	tokenEOF:       "EOF",
+	tokenIdent:     "IDENT",
+	tokenInt:       "INT",
+	tokenFloat:     "FLOAT",
+	tokenString:    "STRING",
+	tokenPlus:      "+",
+	tokenMinus:     "-",
+	tokenStar:      "*",
+	tokenSlash:     "/",
+	tokenPercent:   "%",
+	tokenLShift:    "<<",
+	tokenRShift:    ">>",
+	tokenTilde:     "~",
+	tokenEq:        "=",
+	tokenNE:        "<>",
+	tokenLT:        "<",
+	tokenLE:        "<=",
+	tokenGT:        ">",
+	tokenGE:        ">=",
+	tokenLParen:    "(",
+	tokenRParen:    ")",
+	tokenComma:     ",",
+	tokenDot:       ".",
+	tokenSemicolon: ";",
+	tokenSelect:    "SELECT",
+	tokenFrom:      "FROM",
+	tokenWhere:     "WHERE",
+	tokenAs:        "AS",
+	tokenAnd:       "AND",
+	tokenOr:        "OR",
+	tokenXor:       "XOR",
+	tokenNot:       "NOT",
+	tokenIs:        "IS",
+	tokenIn:        "IN",
+	tokenBetween:   "BETWEEN",
+	tokenLike:      "LIKE",
+	tokenRegexp:    "REGEXP",
+	tokenCase:      "CASE",
+	tokenWhen:      "WHEN",
+	tokenThen:      "THEN",
+	tokenElse:      "ELSE",
+	tokenEnd:       "END",
+	tokenNull:      "NULL",
+	tokenTrue:      "TRUE",
+	tokenFalse:     "FALSE",
 }
 
-// String returns a human-readable representation of the token type.
-func (t TokenType) String() string {
+func (t tokenType) String() string {
 	if s, ok := tokenTypeNames[t]; ok {
 		return s
 	}
 	return "UNKNOWN"
 }
 
-// MarshalText encodes the token type as its string name for text and JSON serialization.
-func (t TokenType) MarshalText() ([]byte, error) {
-	return []byte(t.String()), nil
+var keywords = map[string]tokenType{
+	"select":  tokenSelect,
+	"from":    tokenFrom,
+	"where":   tokenWhere,
+	"as":      tokenAs,
+	"and":     tokenAnd,
+	"or":      tokenOr,
+	"xor":     tokenXor,
+	"not":     tokenNot,
+	"is":      tokenIs,
+	"in":      tokenIn,
+	"between": tokenBetween,
+	"like":    tokenLike,
+	"regexp":  tokenRegexp,
+	"rlike":   tokenRegexp,
+	"case":    tokenCase,
+	"when":    tokenWhen,
+	"then":    tokenThen,
+	"else":    tokenElse,
+	"end":     tokenEnd,
+	"null":    tokenNull,
+	"true":    tokenTrue,
+	"false":   tokenFalse,
 }
 
-var keywords = map[string]TokenType{
-	"select":  TokenSelect,
-	"from":    TokenFrom,
-	"where":   TokenWhere,
-	"as":      TokenAs,
-	"and":     TokenAnd,
-	"or":      TokenOr,
-	"xor":     TokenXor,
-	"not":     TokenNot,
-	"is":      TokenIs,
-	"in":      TokenIn,
-	"between": TokenBetween,
-	"like":    TokenLike,
-	"regexp":  TokenRegexp,
-	"rlike":   TokenRegexp,
-	"case":    TokenCase,
-	"when":    TokenWhen,
-	"then":    TokenThen,
-	"else":    TokenElse,
-	"end":     TokenEnd,
-	"null":    TokenNull,
-	"true":    TokenTrue,
-	"false":   TokenFalse,
-}
-
-// LookupKeyword resolves an identifier string (case-insensitively) to its keyword TokenType,
-// returning TokenIdent if it is not a reserved keyword.
-func LookupKeyword(ident string) TokenType {
+func lookupKeyword(ident string) tokenType {
 	if tok, ok := keywords[strings.ToLower(ident)]; ok {
 		return tok
 	}
-	return TokenIdent
+	return tokenIdent
 }
 
-// Token represents a single lexed SQL token with its literal value and source byte span.
-type Token struct {
-	Type    TokenType `json:"type"`
-	Literal string    `json:"literal"`
-	Span    Span      `json:"span"`
+type token struct {
+	Type    tokenType
+	Literal string
+	Span    Span
 }
