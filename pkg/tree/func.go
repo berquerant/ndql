@@ -9,7 +9,7 @@ import (
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/logx"
 	"github.com/berquerant/ndql/pkg/node"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
+	. "github.com/berquerant/ndql/pkg/parse"
 )
 
 // Function calls except aggregations.
@@ -104,7 +104,7 @@ import (
 // - env(name: String) -> String
 // - envor(name: String, default: String) -> String
 func (v TreeVisitor) VisitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
-	name := n.FnName.L
+	name := n.LowerName()
 	f, err := v.visitFuncCallExpr(n)
 	if err != nil {
 		return nil, v.newErr(err, n, "FuncCallExpr[%s]", name)
@@ -208,7 +208,7 @@ const (
 
 func (v TreeVisitor) visitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
 	args := n.Args
-	switch n.FnName.L {
+	switch n.LowerName() {
 	case FuncExpr:
 		return v.funcCallExpr(args)
 	case FuncLua:

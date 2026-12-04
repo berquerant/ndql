@@ -3,7 +3,7 @@ package tree
 import (
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/node"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
+	. "github.com/berquerant/ndql/pkg/parse"
 )
 
 func (v TreeVisitor) VisitExpr(n ExprNode) (NFunction, error) {
@@ -12,7 +12,7 @@ func (v TreeVisitor) VisitExpr(n ExprNode) (NFunction, error) {
 		return v.VisitCaseExpr(n)
 	case *FuncCallExpr:
 		return v.VisitFuncCallExpr(n)
-	case ValueExpr:
+	case *ValueExpr:
 		return v.VisitValueExpr(n)
 	case *BetweenExpr:
 		return v.VisitBetweenExpr(n)
@@ -22,16 +22,16 @@ func (v TreeVisitor) VisitExpr(n ExprNode) (NFunction, error) {
 		return v.VisitIsNullExpr(n)
 	case *ParenthesesExpr:
 		return v.VisitParenthesesExpr(n)
-	case *PatternInExpr:
-		return v.VisitPatternInExpr(n)
-	case *PatternLikeOrIlikeExpr:
-		return v.VisitParrernLikeExpr(n)
-	case *PatternRegexpExpr:
-		return v.VisitPatternRegexpExpr(n)
-	case *BinaryOperationExpr:
-		return v.VisitBinaryOperationExpr(n)
-	case *UnaryOperationExpr:
-		return v.VisitUnaryOperationExpr(n)
+	case *InExpr:
+		return v.VisitInExpr(n)
+	case *LikeExpr:
+		return v.VisitLikeExpr(n)
+	case *RegexpExpr:
+		return v.VisitRegexpExpr(n)
+	case *BinaryExpr:
+		return v.VisitBinaryExpr(n)
+	case *UnaryExpr:
+		return v.VisitUnaryExpr(n)
 	case *ColumnNameExpr:
 		return v.VisitColumnNameExpr(n)
 	default:
@@ -40,11 +40,7 @@ func (v TreeVisitor) VisitExpr(n ExprNode) (NFunction, error) {
 }
 
 func (v TreeVisitor) VisitColumnNameExpr(n *ColumnNameExpr) (NFunction, error) {
-	return v.VisitColumnName(n.Name).NFunction(), nil
-}
-
-func (TreeVisitor) VisitColumnName(n *ColumnName) *Key {
-	return NewKey(n.Table.O, n.Name.O)
+	return NewKey(n.Table, n.Name).NFunction(), nil
 }
 
 // (EXPR)
@@ -70,7 +66,7 @@ func (v TreeVisitor) VisitIsTruthExpr(n *IsTruthExpr) (NFunction, error) {
 		return nil, v.newErr(err, n, "IsTruthExpr expr")
 	}
 	return iterx.CombineFunction(f, ReturnContainerValue("IsTruthExpr", func(x ND) (ND, error) {
-		if n.True > 0 {
+		if n.True {
 			return node.Bool(x.AsOp().IsTrue() != n.Not), nil
 		}
 		return node.Bool(x.AsOp().IsFalse() != n.Not), nil

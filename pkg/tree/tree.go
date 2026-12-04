@@ -6,12 +6,12 @@ import (
 	"log/slog"
 
 	"github.com/berquerant/ndql/pkg/logx"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
+	. "github.com/berquerant/ndql/pkg/parse"
 	"golang.org/x/sync/errgroup"
 )
 
 // AsIter converts AST into a function and applies to the iterator.
-func AsIter(ctx context.Context, it NIter, n Node) (NIter, error) {
+func AsIter(ctx context.Context, it NIter, n ASTNode) (NIter, error) {
 	function, err := NewTreeVisitor(ctx).Visit(n)
 	if err != nil {
 		return nil, err
@@ -36,7 +36,7 @@ func AsIter(ctx context.Context, it NIter, n Node) (NIter, error) {
 	}, nil
 }
 
-func AsChan(ctx context.Context, it NIter, n Node, concurrency int, recvC chan<- *N) error {
+func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC chan<- *N) error {
 	defer close(recvC)
 
 	if concurrency < 1 {

@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/pingcap/tidb/pkg/types/parser_driver"
-
 	"github.com/berquerant/ndql/pkg/errorx"
 	"github.com/berquerant/ndql/pkg/node"
 	"github.com/berquerant/ndql/pkg/parse"

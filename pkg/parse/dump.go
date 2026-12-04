@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/berquerant/ndql/pkg/logx"
-	ast "github.com/pingcap/tidb/pkg/parser/ast"
 )
 
+// DumpMode controls the formatting of AST dump output.
 type DumpMode int
 
 const (
@@ -19,11 +19,15 @@ const (
 	DumpModeVerbose
 )
 
-// Dump displays AST as text.
-func Dump(w io.Writer, n ast.Node, indentString string, mode DumpMode) {
+// Dump displays an ASTNode tree as formatted text to w.
+func Dump(w io.Writer, n ASTNode, indentString string, mode DumpMode) {
+	if n == nil {
+		return
+	}
 	n.Accept(NewTreeDumper(w, indentString, mode))
 }
 
+// TreeDumper implements Visitor to render an ASTNode tree line by line.
 type TreeDumper struct {
 	w            io.Writer
 	nodeIndex    int
@@ -32,6 +36,7 @@ type TreeDumper struct {
 	mode         DumpMode
 }
 
+// NewTreeDumper creates a TreeDumper writing to w with the given indent string and mode.
 func NewTreeDumper(w io.Writer, indentString string, mode DumpMode) *TreeDumper {
 	return &TreeDumper{
 		w:            w,
@@ -40,7 +45,7 @@ func NewTreeDumper(w io.Writer, indentString string, mode DumpMode) *TreeDumper 
 	}
 }
 
-func (d *TreeDumper) print(n ast.Node) {
+func (d *TreeDumper) print(n ASTNode) {
 	indent := strings.Repeat(d.indentString, d.indentLevel)
 	output := fmt.Sprintf("%05d:%03d:%s:%T:",
 		d.nodeIndex, d.indentLevel, indent, n,
@@ -63,20 +68,21 @@ func (d *TreeDumper) print(n ast.Node) {
 	_, _ = fmt.Fprintln(d.w, output)
 }
 
-func (d TreeDumper) trace(n ast.Node, msg string) {
+func (d TreeDumper) trace(msg string) {
 	logx.Trace(msg, slog.Int("index", d.nodeIndex), slog.Int("indent", d.indentLevel))
 }
 
-func (d *TreeDumper) Enter(n ast.Node) (ast.Node, bool) {
-	d.trace(n, "Enter")
+// Enter prints the current node and increases indentation for its children.
+func (d *TreeDumper) Enter(n ASTNode) bool {
+	d.trace("Enter")
 	d.print(n)
 	d.nodeIndex++
 	d.indentLevel++
-	return n, false
+	return false
 }
 
-func (d *TreeDumper) Leave(n ast.Node) (ast.Node, bool) {
-	d.trace(n, "Leave")
+// Leave decreases indentation after visiting a node's children.
+func (d *TreeDumper) Leave(_ ASTNode) {
+	d.trace("Leave")
 	d.indentLevel--
-	return n, true
 }

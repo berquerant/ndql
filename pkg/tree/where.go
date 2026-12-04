@@ -5,7 +5,7 @@ import (
 
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/logx"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
+	. "github.com/berquerant/ndql/pkg/parse"
 )
 
 func (v TreeVisitor) VisitWhere(n ExprNode) (NFunction, error) {
