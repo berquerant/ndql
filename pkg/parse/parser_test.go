@@ -153,7 +153,9 @@ func TestParseSQLPrecedence(t *testing.T) {
 		assert.Equal(t, OpLShift, sh.Op)
 		assert.IsType(t, &UnaryExpr{}, sh.Left)
 	})
+}
 
+func TestParseSQLUnaryAndAssociativity(t *testing.T) {
 	t.Run("chained unary operators", func(t *testing.T) {
 		sel := parseOneSelect(t, "select not not k1, --k1")
 		outerNot, ok := sel.Fields[0].Expr.(*UnaryExpr)

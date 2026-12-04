@@ -241,98 +241,106 @@ func newInvalidFunctionCombination(a, b string) error {
 func CombineFunction[T any](a, b Function[T]) (Function[T], error) {
 	switch a := any(a).(type) {
 	case *MapFunction[T]:
-		switch b := any(b).(type) {
-		case *MapFunction[T]:
-			// T -> T, T-> T => T -> T
-			return NewMapFunction(Pipe(a.Call, b.Call)), nil
-		case *ReduceFunction[T]:
-			// T -> T, []T -> T => T -> T
-			c, err := b.AsMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("map", "reduce"), err)
-			}
-			return NewMapFunction(Pipe(a.Call, c.Call)), nil
-		case *FanoutFunction[T]:
-			// T -> T, T -> []T => T -> []T
-			return NewFanoutFunction(Pipe(a.Call, b.Call)), nil
-		case *MultiMapFunction[T]:
-			// T -> T, []T -> []T, T -> []T
-			c, err := a.AsFanoutFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("map", "multimap"), err)
-			}
-			return NewFanoutFunction(Pipe(c.Call, b.Call)), nil
-		}
+		return combineMapFunction(a, b)
 	case *ReduceFunction[T]:
-		switch b := any(b).(type) {
-		case *MapFunction[T]:
-			// []T -> T, T -> T => []T -> T
-			return NewReduceFunction(Pipe(a.Call, b.Call)), nil
-		case *ReduceFunction[T]:
-			// []T -> T, []T -> T => []T -> T
-			c, err := a.AsMultiMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("reduce", "reduce"), err)
-			}
-			return NewReduceFunction(Pipe(c.Call, b.Call)), nil
-		case *FanoutFunction[T]:
-			// []T -> T, T -> []T => []T -> []T
-			return NewMultiMapFunction(Pipe(a.Call, b.Call)), nil
-		case *MultiMapFunction[T]:
-			// []T -> T, []T -> []T => []T -> []T
-			c, err := a.AsMultiMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("reduce", "multimap"), err)
-			}
-			return NewMultiMapFunction(Pipe(c.Call, b.Call)), nil
-		}
+		return combineReduceFunction(a, b)
 	case *FanoutFunction[T]:
-		switch b := any(b).(type) {
-		case *MapFunction[T]:
-			// T -> []T, T -> T => T -> []T
-			c, err := b.AsMultiMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("fanout", "map"), err)
-			}
-			return NewFanoutFunction(Pipe(a.Call, c.Call)), nil
-		case *ReduceFunction[T]:
-			// T -> []T, []T -> T => T -> T
-			return NewMapFunction(Pipe(a.Call, b.Call)), nil
-		case *FanoutFunction[T]:
-			// T -> []T, T -> []T => T -> []T
-			c, err := b.AsMultiMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("fanout", "fanout"), err)
-			}
-			return NewFanoutFunction(Pipe(a.Call, c.Call)), nil
-		case *MultiMapFunction[T]:
-			// T -> []T, []T -> []T => T -> []T
-			return NewFanoutFunction(Pipe(a.Call, b.Call)), nil
-		}
+		return combineFanoutFunction(a, b)
 	case *MultiMapFunction[T]:
-		switch b := any(b).(type) {
-		case *MapFunction[T]:
-			// []T -> []T, T -> T => []T -> []T
-			c, err := b.AsMultiMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("multimap", "map"), err)
-			}
-			return NewMultiMapFunction(Pipe(a.Call, c.Call)), nil
-		case *ReduceFunction[T]:
-			// []T -> []T, []T -> T => []T -> T
-			return NewReduceFunction(Pipe(a.Call, b.Call)), nil
-		case *FanoutFunction[T]:
-			// []T -> []T, T -> []T => []T -> []T
-			c, err := b.AsMultiMapFunction()
-			if err != nil {
-				return nil, errors.Join(newInvalidFunctionCombination("multimap", "fanout"), err)
-			}
-			return NewMultiMapFunction(Pipe(a.Call, c.Call)), nil
-		case *MultiMapFunction[T]:
-			// []T -> []T, []T -> []T => []T -> []T
-			return NewMultiMapFunction(Pipe(a.Call, b.Call)), nil
-		}
+		return combineMultiMapFunction(a, b)
+	default:
+		return nil, fmt.Errorf("%w: unknown functions %#v and %#v", ErrInvalidFunctionCombination, a, b)
 	}
+}
 
-	return nil, fmt.Errorf("%w: unknown functions %#v and %#v", ErrInvalidFunctionCombination, a, b)
+func combineMapFunction[T any](a *MapFunction[T], b Function[T]) (Function[T], error) {
+	switch b := any(b).(type) {
+	case *MapFunction[T]:
+		return NewMapFunction(Pipe(a.Call, b.Call)), nil
+	case *ReduceFunction[T]:
+		c, err := b.AsMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("map", "reduce"), err)
+		}
+		return NewMapFunction(Pipe(a.Call, c.Call)), nil
+	case *FanoutFunction[T]:
+		return NewFanoutFunction(Pipe(a.Call, b.Call)), nil
+	case *MultiMapFunction[T]:
+		c, err := a.AsFanoutFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("map", "multimap"), err)
+		}
+		return NewFanoutFunction(Pipe(c.Call, b.Call)), nil
+	default:
+		return nil, fmt.Errorf("%w: unknown functions %#v and %#v", ErrInvalidFunctionCombination, a, b)
+	}
+}
+
+func combineReduceFunction[T any](a *ReduceFunction[T], b Function[T]) (Function[T], error) {
+	switch b := any(b).(type) {
+	case *MapFunction[T]:
+		return NewReduceFunction(Pipe(a.Call, b.Call)), nil
+	case *ReduceFunction[T]:
+		c, err := a.AsMultiMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("reduce", "reduce"), err)
+		}
+		return NewReduceFunction(Pipe(c.Call, b.Call)), nil
+	case *FanoutFunction[T]:
+		return NewMultiMapFunction(Pipe(a.Call, b.Call)), nil
+	case *MultiMapFunction[T]:
+		c, err := a.AsMultiMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("reduce", "multimap"), err)
+		}
+		return NewMultiMapFunction(Pipe(c.Call, b.Call)), nil
+	default:
+		return nil, fmt.Errorf("%w: unknown functions %#v and %#v", ErrInvalidFunctionCombination, a, b)
+	}
+}
+
+func combineFanoutFunction[T any](a *FanoutFunction[T], b Function[T]) (Function[T], error) {
+	switch b := any(b).(type) {
+	case *MapFunction[T]:
+		c, err := b.AsMultiMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("fanout", "map"), err)
+		}
+		return NewFanoutFunction(Pipe(a.Call, c.Call)), nil
+	case *ReduceFunction[T]:
+		return NewMapFunction(Pipe(a.Call, b.Call)), nil
+	case *FanoutFunction[T]:
+		c, err := b.AsMultiMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("fanout", "fanout"), err)
+		}
+		return NewFanoutFunction(Pipe(a.Call, c.Call)), nil
+	case *MultiMapFunction[T]:
+		return NewFanoutFunction(Pipe(a.Call, b.Call)), nil
+	default:
+		return nil, fmt.Errorf("%w: unknown functions %#v and %#v", ErrInvalidFunctionCombination, a, b)
+	}
+}
+
+func combineMultiMapFunction[T any](a *MultiMapFunction[T], b Function[T]) (Function[T], error) {
+	switch b := any(b).(type) {
+	case *MapFunction[T]:
+		c, err := b.AsMultiMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("multimap", "map"), err)
+		}
+		return NewMultiMapFunction(Pipe(a.Call, c.Call)), nil
+	case *ReduceFunction[T]:
+		return NewReduceFunction(Pipe(a.Call, b.Call)), nil
+	case *FanoutFunction[T]:
+		c, err := b.AsMultiMapFunction()
+		if err != nil {
+			return nil, errors.Join(newInvalidFunctionCombination("multimap", "fanout"), err)
+		}
+		return NewMultiMapFunction(Pipe(a.Call, c.Call)), nil
+	case *MultiMapFunction[T]:
+		return NewMultiMapFunction(Pipe(a.Call, b.Call)), nil
+	default:
+		return nil, fmt.Errorf("%w: unknown functions %#v and %#v", ErrInvalidFunctionCombination, a, b)
+	}
 }

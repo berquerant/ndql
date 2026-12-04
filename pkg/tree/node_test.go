@@ -8,9 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestKey(t *testing.T) {
-	t.Run("Get", func(t *testing.T) {
-		for _, tc := range []struct {
+func TestKeyGet(t *testing.T) {
+	for _, tc := range []struct {
 			title string
 			key   *tree.Key
 			n     *tree.N
@@ -76,18 +75,18 @@ func TestKey(t *testing.T) {
 				ok: false,
 			},
 		} {
-			t.Run(tc.title, func(t *testing.T) {
-				got, ok := tc.key.Get(tc.n)
-				if !assert.Equal(t, tc.ok, ok) {
-					return
-				}
-				assert.Equal(t, tc.want, got)
-			})
-		}
-	})
+		t.Run(tc.title, func(t *testing.T) {
+			got, ok := tc.key.Get(tc.n)
+			if !assert.Equal(t, tc.ok, ok) {
+				return
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
 
-	t.Run("NameAndString", func(t *testing.T) {
-		for _, tc := range []struct {
+func TestKeyNameAndString(t *testing.T) {
+	for _, tc := range []struct {
 			name string
 			str  string
 			key  *tree.Key
@@ -128,5 +127,4 @@ func TestKey(t *testing.T) {
 				})
 			})
 		}
-	})
 }

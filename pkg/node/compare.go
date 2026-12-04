@@ -22,37 +22,51 @@ func (v *Op) Compare(other *Op) CompareResult {
 			return CmpEqual
 		}
 	case Float:
-		switch e := other.data.(type) {
-		case Float:
-			return util.Compare(d.Raw(), e.Raw())
-		case Int:
-			return util.Compare(d.Raw(), float64(e.Raw()))
-		}
+		return compareFloat(d, other)
 	case Int:
-		switch e := other.data.(type) {
-		case Float:
-			return util.Compare(float64(d.Raw()), e.Raw())
-		case Int:
-			return util.Compare(d.Raw(), e.Raw())
-		}
+		return compareInt(d, other)
 	case Bool:
 		if util.OK(other.Bool()) {
-			return util.Must(v.AsInt()).AsOp().Compare(util.Must(other.AsInt()).AsOp())
+			return compareAsInt(v, other)
 		}
 	case String:
-		if util.OK(other.String()) {
-			return util.Compare(d.Raw(), util.MustOK(other.String()).Raw())
+		if e, ok := other.String(); ok {
+			return util.Compare(d.Raw(), e.Raw())
 		}
 	case Time:
 		if util.OK(other.Time()) {
-			return util.Must(v.AsInt()).AsOp().Compare(util.Must(other.AsInt()).AsOp())
+			return compareAsInt(v, other)
 		}
 	case Duration:
 		if util.OK(other.Duration()) {
-			return util.Must(v.AsInt()).AsOp().Compare(util.Must(other.AsInt()).AsOp())
+			return compareAsInt(v, other)
 		}
 	}
 	return CmpUnknown
+}
+
+func compareFloat(d Float, other *Op) CompareResult {
+	switch e := other.data.(type) {
+	case Float:
+		return util.Compare(d.Raw(), e.Raw())
+	case Int:
+		return util.Compare(d.Raw(), float64(e.Raw()))
+	}
+	return CmpUnknown
+}
+
+func compareInt(d Int, other *Op) CompareResult {
+	switch e := other.data.(type) {
+	case Float:
+		return util.Compare(float64(d.Raw()), e.Raw())
+	case Int:
+		return util.Compare(d.Raw(), e.Raw())
+	}
+	return CmpUnknown
+}
+
+func compareAsInt(v, other *Op) CompareResult {
+	return util.Must(v.AsInt()).AsOp().Compare(util.Must(other.AsInt()).AsOp())
 }
 
 func (v *Op) IsNull() bool {

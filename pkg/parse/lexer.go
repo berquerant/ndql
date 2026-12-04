@@ -15,6 +15,20 @@ func newLexer(input string) *lexer {
 	return &lexer{input: input}
 }
 
+var singleCharTokens = map[byte]tokenType{
+	'+': tokenPlus,
+	'-': tokenMinus,
+	'*': tokenStar,
+	'/': tokenSlash,
+	'%': tokenPercent,
+	'~': tokenTilde,
+	'=': tokenEq,
+	'(': tokenLParen,
+	')': tokenRParen,
+	',': tokenComma,
+	';': tokenSemicolon,
+}
+
 func (l *lexer) nextToken() token {
 	if tok, ok := l.skipWhitespaceAndComments(); ok {
 		return tok
@@ -30,44 +44,16 @@ func (l *lexer) nextToken() token {
 	start := l.pos
 	ch := l.input[l.pos]
 
+	if tokType, ok := singleCharTokens[ch]; ok {
+		l.pos++
+		return token{Type: tokType, Literal: l.input[start:l.pos], Span: Span{Start: start, End: l.pos}}
+	}
+
 	switch ch {
 	case '\'', '"':
 		return l.readString(ch)
 	case '`':
 		return l.readBacktickIdent()
-	case '+':
-		l.pos++
-		return token{Type: tokenPlus, Literal: "+", Span: Span{Start: start, End: l.pos}}
-	case '-':
-		l.pos++
-		return token{Type: tokenMinus, Literal: "-", Span: Span{Start: start, End: l.pos}}
-	case '*':
-		l.pos++
-		return token{Type: tokenStar, Literal: "*", Span: Span{Start: start, End: l.pos}}
-	case '/':
-		l.pos++
-		return token{Type: tokenSlash, Literal: "/", Span: Span{Start: start, End: l.pos}}
-	case '%':
-		l.pos++
-		return token{Type: tokenPercent, Literal: "%", Span: Span{Start: start, End: l.pos}}
-	case '~':
-		l.pos++
-		return token{Type: tokenTilde, Literal: "~", Span: Span{Start: start, End: l.pos}}
-	case '=':
-		l.pos++
-		return token{Type: tokenEq, Literal: "=", Span: Span{Start: start, End: l.pos}}
-	case '(':
-		l.pos++
-		return token{Type: tokenLParen, Literal: "(", Span: Span{Start: start, End: l.pos}}
-	case ')':
-		l.pos++
-		return token{Type: tokenRParen, Literal: ")", Span: Span{Start: start, End: l.pos}}
-	case ',':
-		l.pos++
-		return token{Type: tokenComma, Literal: ",", Span: Span{Start: start, End: l.pos}}
-	case ';':
-		l.pos++
-		return token{Type: tokenSemicolon, Literal: ";", Span: Span{Start: start, End: l.pos}}
 	case '.':
 		if l.pos+1 < len(l.input) && isASCIIDigit(l.input[l.pos+1]) {
 			return l.readNumber()
@@ -79,12 +65,7 @@ func (l *lexer) nextToken() token {
 	case '>':
 		return l.readGreaterThan()
 	case '!':
-		if l.pos+1 < len(l.input) && l.input[l.pos+1] == '=' {
-			l.pos += 2
-			return token{Type: tokenNE, Literal: "!=", Span: Span{Start: start, End: l.pos}}
-		}
-		l.pos++
-		return token{Type: tokenIllegal, Literal: "!", Span: Span{Start: start, End: l.pos}}
+		return l.readBang()
 	}
 
 	if isASCIIDigit(ch) {
@@ -104,52 +85,68 @@ func (l *lexer) nextToken() token {
 	}
 }
 
+func (l *lexer) readBang() token {
+	start := l.pos
+	if l.pos+1 < len(l.input) && l.input[l.pos+1] == '=' {
+		l.pos += 2
+		return token{Type: tokenNE, Literal: "!=", Span: Span{Start: start, End: l.pos}}
+	}
+	l.pos++
+	return token{Type: tokenIllegal, Literal: "!", Span: Span{Start: start, End: l.pos}}
+}
+
 // skipWhitespaceAndComments advances past spaces, tabs, newlines, and SQL comments.
 // It returns a tokenIllegal if an unterminated block comment is encountered.
 func (l *lexer) skipWhitespaceAndComments() (token, bool) {
 	for l.pos < len(l.input) {
 		ch := l.input[l.pos]
-		if isSpaceByte(ch) {
+		switch {
+		case isSpaceByte(ch):
 			l.pos++
-			continue
-		}
-		if ch == '#' {
+		case ch == '#':
 			l.skipLine()
-			continue
-		}
-		// MySQL-style `-- ` line comment: requires whitespace or EOF after `--`
-		// so that `--1` remains two unary minus tokens.
-		if ch == '-' && l.pos+1 < len(l.input) && l.input[l.pos+1] == '-' {
-			if l.pos+2 >= len(l.input) || isSpaceByte(l.input[l.pos+2]) {
-				l.skipLine()
-				continue
+		case l.hasDashComment():
+			l.skipLine()
+		case l.hasBlockCommentStart():
+			if tok, ok := l.skipBlockComment(); ok {
+				return tok, true
 			}
+		default:
+			return token{}, false
 		}
-		if ch == '/' && l.pos+1 < len(l.input) && l.input[l.pos+1] == '*' {
-			start := l.pos
-			l.pos += 2
-			closed := false
-			for l.pos+1 < len(l.input) {
-				if l.input[l.pos] == '*' && l.input[l.pos+1] == '/' {
-					l.pos += 2
-					closed = true
-					break
-				}
-				l.pos++
-			}
-			if !closed {
-				l.pos = len(l.input)
-				return token{
-					Type:    tokenIllegal,
-					Literal: "unterminated block comment",
-					Span:    Span{Start: start, End: l.pos},
-				}, true
-			}
-			continue
-		}
-		break
 	}
 	return token{}, false
+}
+
+// hasDashComment reports whether l.pos starts a MySQL-style `-- ` line comment
+// (requiring whitespace or EOF after `--` so `--1` remains two unary minus tokens).
+func (l *lexer) hasDashComment() bool {
+	if l.input[l.pos] != '-' || l.pos+1 >= len(l.input) || l.input[l.pos+1] != '-' {
+		return false
+	}
+	return l.pos+2 >= len(l.input) || isSpaceByte(l.input[l.pos+2])
+}
+
+func (l *lexer) hasBlockCommentStart() bool {
+	return l.input[l.pos] == '/' && l.pos+1 < len(l.input) && l.input[l.pos+1] == '*'
+}
+
+func (l *lexer) skipBlockComment() (token, bool) {
+	start := l.pos
+	l.pos += 2
+	for l.pos+1 < len(l.input) {
+		if l.input[l.pos] == '*' && l.input[l.pos+1] == '/' {
+			l.pos += 2
+			return token{}, false
+		}
+		l.pos++
+	}
+	l.pos = len(l.input)
+	return token{
+		Type:    tokenIllegal,
+		Literal: "unterminated block comment",
+		Span:    Span{Start: start, End: l.pos},
+	}, true
 }
 
 func (l *lexer) skipLine() {
@@ -314,29 +311,16 @@ func (l *lexer) readNumber() token {
 	start := l.pos
 	isFloat := false
 
-	for l.pos < len(l.input) && isASCIIDigit(l.input[l.pos]) {
-		l.pos++
-	}
-
+	l.skipDigits()
 	if l.pos < len(l.input) && l.input[l.pos] == '.' {
 		isFloat = true
 		l.pos++
-		for l.pos < len(l.input) && isASCIIDigit(l.input[l.pos]) {
-			l.pos++
-		}
+		l.skipDigits()
 	}
 
-	if l.pos < len(l.input) && (l.input[l.pos] == 'e' || l.input[l.pos] == 'E') {
+	if hasExp, ok := l.readExponent(); hasExp {
 		isFloat = true
-		l.pos++
-		if l.pos < len(l.input) && (l.input[l.pos] == '+' || l.input[l.pos] == '-') {
-			l.pos++
-		}
-		expStart := l.pos
-		for l.pos < len(l.input) && isASCIIDigit(l.input[l.pos]) {
-			l.pos++
-		}
-		if l.pos == expStart {
+		if !ok {
 			return token{
 				Type:    tokenIllegal,
 				Literal: l.input[start:l.pos],
@@ -354,6 +338,25 @@ func (l *lexer) readNumber() token {
 		Literal: l.input[start:l.pos],
 		Span:    Span{Start: start, End: l.pos},
 	}
+}
+
+func (l *lexer) skipDigits() {
+	for l.pos < len(l.input) && isASCIIDigit(l.input[l.pos]) {
+		l.pos++
+	}
+}
+
+func (l *lexer) readExponent() (hasExp, ok bool) {
+	if l.pos >= len(l.input) || (l.input[l.pos] != 'e' && l.input[l.pos] != 'E') {
+		return false, true
+	}
+	l.pos++
+	if l.pos < len(l.input) && (l.input[l.pos] == '+' || l.input[l.pos] == '-') {
+		l.pos++
+	}
+	expStart := l.pos
+	l.skipDigits()
+	return true, l.pos > expStart
 }
 
 func isASCIIDigit(b byte) bool {

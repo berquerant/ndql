@@ -99,102 +99,22 @@ func TestCombineFunction(t *testing.T) {
 		want  any
 		err   error
 	}{
-		{
-			f:     mapper,
-			g:     mapper,
-			input: 1,
-			want:  3,
-		},
-		{
-			f:     mapper,
-			g:     reducer,
-			input: 1,
-			want:  2,
-		},
-		{
-			f:     mapper,
-			g:     fanout,
-			input: 1,
-			want:  []int{2, 2},
-		},
-		{
-			f:     mapper,
-			g:     multimap,
-			input: 1,
-			want:  []int{2, 2, 2},
-		},
-		{
-			f:     reducer,
-			g:     mapper,
-			input: []int{1, 2},
-			want:  4,
-		},
-		{
-			f:     reducer,
-			g:     reducer,
-			input: []int{1, 2},
-			want:  3,
-		},
-		{
-			f:     reducer,
-			g:     fanout,
-			input: []int{1, 2},
-			want:  []int{3, 3},
-		},
-		{
-			f:     reducer,
-			g:     multimap,
-			input: []int{1, 2},
-			want:  []int{3, 3, 3},
-		},
-		{
-			f:     fanout,
-			g:     mapper,
-			input: 1,
-			want:  []int{2, 2},
-		},
-		{
-			f:     fanout,
-			g:     reducer,
-			input: 1,
-			want:  2,
-		},
-		{
-			f:     fanout,
-			g:     fanout,
-			input: 1,
-			want:  []int{1, 1, 1, 1},
-		},
-		{
-			f:     fanout,
-			g:     multimap,
-			input: 1,
-			want:  []int{1, 1, 1, 1, 1, 1},
-		},
-		{
-			f:     multimap,
-			g:     mapper,
-			input: []int{1, 2},
-			want:  []int{2, 3, 2, 3, 2, 3},
-		},
-		{
-			f:     multimap,
-			g:     reducer,
-			input: []int{1, 2},
-			want:  9,
-		},
-		{
-			f:     multimap,
-			g:     fanout,
-			input: []int{1, 2},
-			want:  []int{1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2},
-		},
-		{
-			f:     multimap,
-			g:     multimap,
-			input: []int{1, 2},
-			want:  []int{1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2},
-		},
+		{f: mapper, g: mapper, input: 1, want: 3},
+		{f: mapper, g: reducer, input: 1, want: 2},
+		{f: mapper, g: fanout, input: 1, want: []int{2, 2}},
+		{f: mapper, g: multimap, input: 1, want: []int{2, 2, 2}},
+		{f: reducer, g: mapper, input: []int{1, 2}, want: 4},
+		{f: reducer, g: reducer, input: []int{1, 2}, want: 3},
+		{f: reducer, g: fanout, input: []int{1, 2}, want: []int{3, 3}},
+		{f: reducer, g: multimap, input: []int{1, 2}, want: []int{3, 3, 3}},
+		{f: fanout, g: mapper, input: 1, want: []int{2, 2}},
+		{f: fanout, g: reducer, input: 1, want: 2},
+		{f: fanout, g: fanout, input: 1, want: []int{1, 1, 1, 1}},
+		{f: fanout, g: multimap, input: 1, want: []int{1, 1, 1, 1, 1, 1}},
+		{f: multimap, g: mapper, input: []int{1, 2}, want: []int{2, 3, 2, 3, 2, 3}},
+		{f: multimap, g: reducer, input: []int{1, 2}, want: 9},
+		{f: multimap, g: fanout, input: []int{1, 2}, want: []int{1, 1, 2, 2, 1, 1, 2, 2, 1, 1, 2, 2}},
+		{f: multimap, g: multimap, input: []int{1, 2}, want: []int{1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2}},
 	} {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
 			h, err := iterx.CombineFunction(tc.f, tc.g)
