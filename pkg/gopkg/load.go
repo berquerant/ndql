@@ -4,6 +4,9 @@ import (
 	"context"
 	"iter"
 	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -22,7 +25,7 @@ func (r *Loader) Load(ctx context.Context, pattern ...string) error {
 	slog.Info("Load: start", slog.Any("pattern", pattern))
 	pkgs, err := packages.Load(&packages.Config{
 		Context: ctx,
-		Mode:    packages.NeedSyntax | packages.NeedFiles | packages.NeedTypes | packages.NeedName,
+		Mode:    packages.NeedSyntax | packages.NeedFiles | packages.NeedTypes | packages.NeedName | packages.NeedModule,
 	}, pattern...)
 	if err != nil {
 		return err
@@ -46,7 +49,7 @@ func (r *Loader) Comments() iter.Seq[*Comment] {
 					pos := pkg.Fset.Position(comments.Pos())
 					x := &Comment{
 						Text: comments.Text(),
-						Path: pos.Filename,
+						Path: relativeFilename(pkg, pos.Filename),
 						Line: pos.Line,
 					}
 					if !yield(x) {
@@ -56,4 +59,23 @@ func (r *Loader) Comments() iter.Seq[*Comment] {
 			}
 		}
 	}
+}
+
+func relativeFilename(pkg *packages.Package, filename string) string {
+	base := ""
+	if pkg.Module != nil && pkg.Module.Dir != "" {
+		base = pkg.Module.Dir
+	} else if wd, err := os.Getwd(); err == nil {
+		base = wd
+	}
+	if base != "" {
+		if rel, err := filepath.Rel(base, filename); err == nil && isWithinBase(rel) {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.ToSlash(filename)
+}
+
+func isWithinBase(rel string) bool {
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
