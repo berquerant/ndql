@@ -1,49 +1,40 @@
 package parse
 
-import (
-	"errors"
+import "errors"
 
-	tidb "github.com/pingcap/tidb/pkg/parser"
-	ast "github.com/pingcap/tidb/pkg/parser/ast"
-)
-
+// Parser parses a SQL query string into a Result containing statement ASTs.
 type Parser interface {
 	Parse(s string) (*Result, error)
 }
 
-type Node = ast.StmtNode
+// Node represents a top-level parsed SQL statement.
+type Node = StmtNode
 
+// Result holds the parsed SQL statement AST nodes.
 type Result struct {
 	Nodes []Node
-	Warns []error
 }
 
-const (
-	charset   = "utf8mb4"
-	collation = "utf8mb4_0900_ai_ci"
-)
+// SQLParser implements Parser using the built-in hand-written SQL parser.
+type SQLParser struct{}
 
-type SQLParser struct {
-	parser *tidb.Parser
-}
-
+// NewSQLParser returns a new SQLParser instance.
 func NewSQLParser() *SQLParser {
-	return &SQLParser{
-		parser: tidb.New(),
-	}
+	return &SQLParser{}
 }
 
 var _ Parser = &SQLParser{}
 
+// ErrParse is wrapped by all lexical and syntax errors returned by the SQL parser.
 var ErrParse = errors.New("ParseError")
 
-func (p *SQLParser) Parse(s string) (*Result, error) {
-	nodes, warns, err := p.parser.Parse(s, charset, collation)
+// Parse parses s into a Result containing the parsed SQL statement AST nodes.
+func (*SQLParser) Parse(s string) (*Result, error) {
+	nodes, err := parseSQL(s)
 	if err != nil {
-		return nil, errors.Join(ErrParse, err)
+		return nil, err
 	}
 	return &Result{
 		Nodes: nodes,
-		Warns: warns,
 	}, nil
 }

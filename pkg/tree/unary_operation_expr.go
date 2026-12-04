@@ -2,14 +2,13 @@ package tree
 
 import (
 	"github.com/berquerant/ndql/pkg/iterx"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
-	"github.com/pingcap/tidb/pkg/parser/opcode"
+	. "github.com/berquerant/ndql/pkg/parse"
 )
 
-func (v TreeVisitor) VisitUnaryOperationExpr(n *UnaryOperationExpr) (NFunction, error) {
-	f, err := v.VisitExpr(n.V)
+func (v TreeVisitor) VisitUnaryExpr(n *UnaryExpr) (NFunction, error) {
+	f, err := v.VisitExpr(n.Expr)
 	if err != nil {
-		return nil, v.newErr(err, n, "UnaryOperationExpr expr")
+		return nil, v.newErr(err, n, "UnaryExpr expr")
 	}
 	name, g, err := v.newUnaryOperationNodeDataMapper(n)
 	if err != nil {
@@ -24,17 +23,17 @@ func (v TreeVisitor) VisitUnaryOperationExpr(n *UnaryOperationExpr) (NFunction, 
 	}))
 }
 
-func (v TreeVisitor) newUnaryOperationNodeDataMapper(n *UnaryOperationExpr) (string, func(*OP) (*OP, error), error) {
+func (v TreeVisitor) newUnaryOperationNodeDataMapper(n *UnaryExpr) (string, func(*OP) (*OP, error), error) {
 	switch n.Op {
-	case opcode.Minus, opcode.Not: // -
+	case UnaryMinus, UnaryNot: // -, NOT
 		return "Not", func(v *OP) (*OP, error) {
 			return v.Not()
 		}, nil
-	case opcode.BitNeg: // ~
+	case UnaryBitNot: // ~
 		return "BitNot", func(v *OP) (*OP, error) {
 			return v.BitNot()
 		}, nil
 	default:
-		return "", nil, v.notImplemented(n, "unknown UnaryOperationExpr opcode")
+		return "", nil, v.notImplemented(n, "unknown UnaryExpr op")
 	}
 }

@@ -3,6 +3,7 @@ go = "1.26.6"
 golangci-lint = "2.13.2"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
 "go:golang.org/x/tools/cmd/stringer" = "v0.49.0"
+"pipx:lizard" = "1.26.1"
 
 [tasks.build]
 description = "Build ndql binary"
@@ -37,9 +38,17 @@ description = "Check license headers and NOTICE"
 depends = ["check-licenses-diff"]
 run = "./hack/license.sh check"
 
+[tasks.lizard]
+description = "Run lizard complexity check"
+run = "lizard -w -C 15 -L 100 -s cyclomatic_complexity -x '*_generated.go'"
+
+[tasks.check-max-lines]
+description = "Check that non-generated Go files do not exceed 400 lines"
+run = "./hack/check-max-lines.sh 400"
+
 [tasks.lint]
 description = "Run all linters"
-depends = ["check-licenses", "vet", "golangci-lint"]
+depends = ["check-licenses", "vet", "golangci-lint", "lizard", "check-max-lines"]
 
 [tasks.NOTICE]
 description = "Regenerate NOTICE"

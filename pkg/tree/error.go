@@ -7,7 +7,7 @@ import (
 
 	"github.com/berquerant/ndql/pkg/errorx"
 	"github.com/berquerant/ndql/pkg/iterx"
-	"github.com/pingcap/tidb/pkg/parser/ast"
+	"github.com/berquerant/ndql/pkg/parse"
 )
 
 var (
@@ -22,7 +22,7 @@ var (
 	ErrGenTemplate          = errors.New("GenTemplate")
 )
 
-func (TreeVisitor) newErr(err error, n ast.Node, msg string, v ...any) error {
+func (TreeVisitor) newErr(err error, n parse.ASTNode, msg string, v ...any) error {
 	return fmt.Errorf("%w: %T, %s",
 		errorx.WithVerbose(err, n),
 		n,
@@ -30,15 +30,15 @@ func (TreeVisitor) newErr(err error, n ast.Node, msg string, v ...any) error {
 	)
 }
 
-func (v TreeVisitor) notImplemented(n ast.Node, msg string, a ...any) error {
+func (v TreeVisitor) notImplemented(n parse.ASTNode, msg string, a ...any) error {
 	return v.newErr(ErrNotImplmented, n, msg, a...)
 }
 
-func (v TreeVisitor) invalidTree(n ast.Node, msg string, a ...any) error {
+func (v TreeVisitor) invalidTree(n parse.ASTNode, msg string, a ...any) error {
 	return v.newErr(ErrInvalidTree, n, msg, a...)
 }
 
-func (v TreeVisitor) invalidValue(n ast.Node, msg string, a ...any) error {
+func (v TreeVisitor) invalidValue(n parse.ASTNode, msg string, a ...any) error {
 	return v.newErr(ErrInvalidValue, n, msg, a...)
 }
 

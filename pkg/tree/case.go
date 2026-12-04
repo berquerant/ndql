@@ -7,7 +7,7 @@ import (
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/logx"
 	"github.com/berquerant/ndql/pkg/node"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
+	. "github.com/berquerant/ndql/pkg/parse"
 )
 
 func (v TreeVisitor) VisitCaseExpr(n *CaseExpr) (NFunction, error) {
@@ -45,7 +45,7 @@ func (v TreeVisitor) evalAndValidateCaseExpr(n ExprNode) (NFunction, error) {
 }
 
 func (v TreeVisitor) evalCaseExprElse(n *CaseExpr) (NFunction, error) {
-	if x := n.ElseClause; x != nil {
+	if x := n.Else; x != nil {
 		return v.evalAndValidateCaseExpr(x)
 	}
 	return ReturnContainerValue("CaseExprElseClause", func(_ ND) (ND, error) {

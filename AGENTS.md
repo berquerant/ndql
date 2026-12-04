@@ -30,7 +30,7 @@ Go version: see `go.mod`
 │   ├── tree/          # Core query execution: SQL AST → iterator pipeline
 │   │   ├── func.go    # All built-in SQL functions (grep, sh, lua, expr, …)
 │   │   └── node.go    # Key/column helpers and node-mapping utilities
-│   ├── parse/         # SQL parsing (wraps TiDB parser)
+│   ├── parse/         # SQL parsing (hand-written lexer, recursive-descent/Pratt parser, and AST)
 │   ├── run/           # High-level run() helpers wiring config → executor
 │   ├── iterx/         # Generic iterator combinators (map, reduce, fanout, …)
 │   ├── iox/           # Filesystem walker (WalkerEntry) and I/O utilities

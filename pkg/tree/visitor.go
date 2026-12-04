@@ -5,7 +5,7 @@ import (
 
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/node"
-	. "github.com/pingcap/tidb/pkg/parser/ast"
+	. "github.com/berquerant/ndql/pkg/parse"
 )
 
 // @title Syntax
@@ -56,7 +56,7 @@ func NewTreeVisitor(ctx context.Context) *TreeVisitor {
 	}
 }
 
-func (v TreeVisitor) Visit(n Node) (NFunction, error) {
+func (v TreeVisitor) Visit(n ASTNode) (NFunction, error) {
 	switch n := n.(type) {
 	case *SelectStmt:
 		return v.VisitSelectStmt(n)
@@ -70,7 +70,7 @@ func (v TreeVisitor) VisitSelectStmt(n *SelectStmt) (NFunction, error) {
 		fs = []NFunction{}
 	)
 	if x := n.From; x != nil {
-		f, err := v.VisitTableRefsClause(x)
+		f, err := v.VisitFromClause(x)
 		if err != nil {
 			return nil, v.newErr(err, n, "From")
 		}
@@ -83,8 +83,8 @@ func (v TreeVisitor) VisitSelectStmt(n *SelectStmt) (NFunction, error) {
 		}
 		fs = append(fs, f)
 	}
-	if x := n.Fields; x != nil {
-		f, err := v.VisitFieldList(x)
+	if len(n.Fields) > 0 {
+		f, err := v.VisitFieldList(n, n.Fields)
 		if err != nil {
 			return nil, v.newErr(err, n, "FieldList")
 		}
@@ -104,19 +104,19 @@ func (v TreeVisitor) VisitSelectStmt(n *SelectStmt) (NFunction, error) {
 	return r, nil
 }
 
-func (v TreeVisitor) VisitFieldList(n *FieldList) (NFunction, error) {
+func (v TreeVisitor) VisitFieldList(parent ASTNode, fields []*SelectField) (NFunction, error) {
 	var (
-		fs = make([]NFunction, len(n.Fields))
+		fs = make([]NFunction, len(fields))
 	)
-	for i, f := range n.Fields {
+	for i, f := range fields {
 		x, err := v.VisitSelectField(f)
 		if err != nil {
-			return nil, v.newErr(err, n, "FieldList[%d]", i)
+			return nil, v.newErr(err, parent, "FieldList[%d]", i)
 		}
 		fs[i] = x
 	}
 	if err := ValidateOnlyVariadicOrAllUnaryRet(fs...); err != nil {
-		return nil, v.newErr(err, n, "FieldList should contain only variadic or all unary ret")
+		return nil, v.newErr(err, parent, "FieldList should contain only variadic or all unary ret")
 	}
 
 	switch {
@@ -128,7 +128,7 @@ func (v TreeVisitor) VisitFieldList(n *FieldList) (NFunction, error) {
 			for i, f := range fs {
 				a, err := f.CallAny(x)
 				if err != nil {
-					return nil, v.newErr(err, n, "function call[%d]", i)
+					return nil, v.newErr(err, parent, "function call[%d]", i)
 				}
 				for _, b := range a {
 					r.Merge(b.Map)
@@ -140,15 +140,15 @@ func (v TreeVisitor) VisitFieldList(n *FieldList) (NFunction, error) {
 }
 
 func (v TreeVisitor) VisitSelectField(n *SelectField) (NFunction, error) {
-	if n.WildCard != nil {
+	if n.Wildcard {
 		return iterx.NewMapFunction(iterx.Identity[*N]), nil
 	}
 	f, err := v.VisitExpr(n.Expr)
 	if err != nil {
 		return nil, v.newErr(err, n, "SelectField Expr")
 	}
-	if x := n.AsName; x.O != "" {
-		column := x.O
+	if n.Alias != "" {
+		column := n.Alias
 		return iterx.CombineFunction(f, iterx.NewMapFunction(MapNodeDataFunction(
 			"ReplaceNodeColumn",
 			func(k string, v ND) (string, ND, error) {

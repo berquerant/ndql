@@ -1,0 +1,354 @@
+package tree
+
+import (
+	"errors"
+	"fmt"
+	"github.com/berquerant/ndql/pkg/iox"
+	"github.com/berquerant/ndql/pkg/iterx"
+	"github.com/berquerant/ndql/pkg/logx"
+	"github.com/berquerant/ndql/pkg/node"
+	. "github.com/berquerant/ndql/pkg/parse"
+	"log/slog"
+)
+
+func (TreeVisitor) assertFuncCallArgLen(args []ExprNode, minLen, maxLen int) error {
+	if len(args) >= minLen && len(args) <= maxLen {
+		return nil
+	}
+	return fmt.Errorf("%w: argLen should be in [%d, %d] but got %d", ErrInvalidValue, minLen, maxLen, len(args))
+}
+
+func (v TreeVisitor) evalFuncCallArgs(args ...ExprNode) ([]NFunction, error) {
+	r := make([]NFunction, len(args))
+	for i, x := range args {
+		f, err := v.VisitExpr(x)
+		if err != nil {
+			return nil, fmt.Errorf("%w: evalFuncCallArgs[%d]", err, i)
+		}
+		r[i] = f
+	}
+	return r, nil
+}
+
+func (v TreeVisitor) newNullaryArgUnaryRetFunction(args []ExprNode, name string, f func() (ND, error)) (NFunction, error) {
+	if err := v.assertFuncCallArgLen(args, 0, 0); err != nil {
+		return nil, err
+	}
+	return ReturnContainerValue(name, func(_ ND) (ND, error) {
+		return f()
+	}), nil
+}
+
+func (v TreeVisitor) newUnaryArgUnaryRetFunction(args []ExprNode, name string, f func(ND) (ND, error)) (NFunction, error) {
+	if err := v.assertFuncCallArgLen(args, 1, 1); err != nil {
+		return nil, err
+	}
+	a, err := v.evalFuncCallArgs(args...)
+	if err != nil {
+		return nil, err
+	}
+	return iterx.CombineFunction(a[0], ReturnContainerValue(name, f))
+}
+
+func (v TreeVisitor) newVariadicArgUnaryRetFunction(args []ExprNode, name string, minLen, maxLen int, f func(...ND) (ND, error)) (NFunction, error) {
+	if err := v.assertFuncCallArgLen(args, minLen, maxLen); err != nil {
+		return nil, err
+	}
+	a, err := v.evalFuncCallArgs(args...)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateOnlyVariadicOrAllUnaryRet(a...); err != nil {
+		return nil, err
+	}
+	switch {
+	case a[0].RetArity() == iterx.Variadic:
+		if minLen <= 1 {
+			return iterx.CombineFunction(a[0], ReturnContainerValue(name, func(x ND) (ND, error) {
+				return f(x)
+			}))
+		}
+		return nil, fmt.Errorf("%w: variadic argument mismatched with [%d, %d]", ErrInvalidArgument, minLen, maxLen)
+	default:
+		return iterx.NewMapFunction(func(x *N) (*N, error) {
+			xs := make([]ND, len(a))
+			for i, b := range a {
+				c, err := b.CallAny(x)
+				if err != nil {
+					return nil, fmt.Errorf("%w: function call arg[%d]", err, i)
+				}
+				_, d, ok := AsValueContainer(c[0]).GetFirstValue()
+				if !ok {
+					return nil, fmt.Errorf("%w: function call arg[%d] contain no value", ErrInvalidValue, i)
+				}
+				xs[i] = d
+			}
+			rd, err := f(xs...)
+			if err != nil {
+				return nil, err
+			}
+			r := AsValueContainer(node.New())
+			r.SetContainerValue(rd)
+			return r.N, nil
+		}), nil
+	}
+}
+
+func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, maxLen int, f func(...ND) (GenTemplate, error)) (NFunction, error) {
+	if err := v.assertFuncCallArgLen(args, minLen, maxLen); err != nil {
+		return nil, err
+	}
+	a, err := v.evalFuncCallArgs(args...)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateOnlyVariadicOrAllUnaryRet(a...); err != nil {
+		return nil, err
+	}
+	switch {
+	case a[0].RetArity() == iterx.Variadic:
+		if !(minLen <= 1) {
+			return nil, fmt.Errorf("%w: generator function variadic argument mismatched with [%d, %d]", ErrInvalidArgument, minLen, maxLen)
+		}
+		return iterx.NewFanoutFunction(func(x *N) ([]*N, error) {
+			aa, err := a[0].CallAny(x)
+			if err != nil {
+				return nil, fmt.Errorf("%w: generator function call arg[0]", err)
+			}
+			r := []*N{}
+			for _, b := range aa {
+				_, d, ok := AsValueContainer(b).GetFirstValue()
+				if !ok {
+					slog.Warn("generator function call arg[0] contain no value", logx.Err(ErrInvalidValue))
+					continue
+				}
+				g, err := f(d)
+				if err != nil {
+					slog.Warn("generator function failed to create template", logx.Err(err))
+					continue
+				}
+				rv, err := GenerateAndParse(v.ctx, x, g)
+				if err != nil {
+					slog.Warn("generator function failed to generate", logx.Err(err))
+					continue
+				}
+				for _, d := range rv {
+					y := x.Clone()
+					y.Merge(d.Map) // append data to original rows
+					z := node.New()
+					z.Map = y
+					r = append(r, z)
+				}
+			}
+			return r, nil
+		}), nil
+	default:
+		return iterx.NewFanoutFunction(func(x *N) ([]*N, error) {
+			xs := make([]ND, len(a))
+			for i, b := range a {
+				c, err := b.CallAny(x)
+				if err != nil {
+					return nil, fmt.Errorf("%w: generator function call arg[%d]", err, i)
+				}
+				_, d, ok := AsValueContainer(c[0]).GetFirstValue()
+				if !ok {
+					return nil, fmt.Errorf("%w: generator function call arg[%d] contain no value", ErrInvalidValue, i)
+				}
+				xs[i] = d
+			}
+			g, err := f(xs...)
+			if err != nil {
+				return nil, fmt.Errorf("%w: generator function failed to create template", err)
+			}
+			rv, err := GenerateAndParse(v.ctx, x, g)
+			if err != nil {
+				return nil, fmt.Errorf("%w: generator function failed to generate", err)
+			}
+			r := make([]*N, len(rv))
+			for i, d := range rv {
+				y := x.Clone()
+				y.Merge(d.Map) // append data to original rows
+				z := node.New()
+				z.Map = y
+				r[i] = z
+			}
+			return r, nil
+		}), nil
+	}
+}
+
+// @file: read the file, otherwise use the string as it is.
+func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
+	s, ok := d.AsOp().String()
+	if !ok {
+		return nil, fmt.Errorf("%w: readFileOrString requires String: %v", ErrInvalidArgument, d)
+	}
+	src, err := iox.NewFileOrStringSource(s.Raw())
+	if err != nil {
+		return nil, fmt.Errorf("%w: readFileOrString failed to read", errors.Join(ErrInvalidArgument, err))
+	}
+	defer func() {
+		_ = src.AsReadCloser().Close()
+	}()
+	b, err := src.ReadAll()
+	if err != nil {
+		return nil, fmt.Errorf("%w: readFileOrString failed to read", errors.Join(ErrInvalidArgument, err))
+	}
+	return b, nil
+}
+
+//
+// generator
+//
+
+// @title expr(expression: String) -> []Node
+// @path syntax.functions.expr
+// @document
+// This is one of the available generators.
+// It generates nodes using [CEL](https://cel.dev/overview/cel-overview).
+//
+// The following variables are predefined:
+//
+// - e: Environment variables, equivalent to [os.Environ](https://pkg.go.dev/os#Environ).
+// - n: The current node.
+//
+// For example, the following expression determines if the size attribute is less than 1000 and stores the result in the small attribute:
+//
+// ```
+// expr("\"small=\" + string(n.size < 1000)")
+// ```
+//
+// If `@file` is specified as expression, the contents of the file will be used.
+func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
+	return v.newGeneratorFunction(args, FuncExpr, 1, 1, func(x ...ND) (GenTemplate, error) {
+		b, err := v.readFileOrString(x[0])
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to create expr template", err)
+		}
+		return NewExprGenTemplate(string(b)), nil
+	})
+}
+
+// @title lua(script: String, entrypoint: String) -> []Node
+// @path syntax.functions.lua
+// @document
+// This is one of the available generators.
+// It generates nodes by executing Lua scripts.
+//
+// The entrypoint must specify a function predefined within the script
+// This function must accept exactly one argument and return a string.
+// The first argument is the current node, passed as a Lua table.
+// A global table `E` is predefined, containing environment variables equivalent to [os.Environ](https://pkg.go.dev/os#Environ).
+//
+// For example, the following expression calculates the logarithm of the size attribute and stores the result in the lsize attribute:
+//
+// ```
+// lua("function f(n) return \"lsize=\" .. tostring(math.log(n.size, 10)) end", "f")
+// ```
+//
+// If `@file` is specified as script, the contents of the file will be used.
+func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
+	return v.newGeneratorFunction(args, FuncLua, 2, 2, func(x ...ND) (GenTemplate, error) {
+		b, err := v.readFileOrString(x[0])
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to create lua template", err)
+		}
+		e, ok := x[1].AsOp().String()
+		if !ok {
+			return nil, fmt.Errorf("%w: lua template requires entrypoint", ErrInvalidArgument)
+		}
+		return NewLuaGenTemplate(string(b), e.Raw()), nil
+	})
+}
+
+// @title grep(pattern: String, template: String) -> []Node
+// @path syntax.functions.grep
+// @document
+// This is one of the available generators.
+// It greps the file pointed to by the path attribute using a specified pattern, then applies the captured strings to a template.
+//
+// For example, the following expression roughly extracts Go function definitions and stores the function names in the func attribute:
+//
+// ```
+// grep("func (?P<name>[^(]+)", "func=$name")
+// ```
+func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
+	return v.newGeneratorFunction(args, FuncGrep, 2, 2, func(x ...ND) (GenTemplate, error) {
+		expr, ok := x[0].AsOp().String()
+		if !ok {
+			return nil, fmt.Errorf("%w: grep template requires expr", ErrInvalidArgument)
+		}
+		tmpl, ok := x[1].AsOp().String()
+		if !ok {
+			return nil, fmt.Errorf("%w: grep template requires tmpl", ErrInvalidArgument)
+		}
+		return NewRegexpGenTemplate(expr.Raw(), tmpl.Raw()), nil
+	})
+}
+
+// @title sh(script: String) -> []Node
+// @path syntax.functions.sh
+// @document
+// This is one of the available generators.
+// It generates nodes by executing bash scripts.
+//
+// Environment variables are available directly within the script.
+// To retrieve attribute values from a node, use the following functions:
+//
+// - get NAME: Retrieves the value of the specified attribute. Returns an empty string if the attribute is not found.
+// - get_or NAME DEFAULT_VALUE: Retrieves the value of the specified attribute. Returns DEFAULT_VALUE if the attribute is not found.
+//
+// For example, the following expression retrieves the first line of the file pointed to by the path attribute and stores it in the head attribute:
+//
+// ```
+// sh("echo head=$(head -n1 $(get path))")
+// ```
+//
+// If `@file` is specified as script, the contents of the file will be used.
+func (v TreeVisitor) funcCallSh(args []ExprNode) (NFunction, error) {
+	return v.newGeneratorFunction(args, FuncSh, 1, 1, func(x ...ND) (GenTemplate, error) {
+		b, err := v.readFileOrString(x[0])
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to create sh template", err)
+		}
+		return NewShellGenTemplate(string(b)), nil
+	})
+}
+
+// @title tmpl(template: String) -> []Node
+// @path syntax.functions.tmpl
+// @document
+// This is one of the available generators.
+// It generates nodes using [text/template](https://pkg.go.dev/text/template).
+// The current node is passed as the data for the template.
+//
+// Additionally, the following functions are predefined:
+//
+// - env: Wrapper for [os.Getenv](https://pkg.go.dev/os#Getenv).
+// - envor: Similar to [os.Getenv](https://pkg.go.dev/os#Getenv), but allows a default value as the second argument. It returns the default value if os.Getenv returns an empty string.
+//
+// For example, the following expression sets the type attribute to "dir" if the is_dir attribute is true, and "file" otherwise:
+//
+// ```
+// tmpl("type={{if .is_dir}}dir{{else}}file{{end}}")'
+// ```
+//
+// If `@file` is specified as template, the contents of the file will be used.
+func (v TreeVisitor) funcCallTmpl(args []ExprNode) (NFunction, error) {
+	return v.newGeneratorFunction(args, FuncTmpl, 1, 1, func(x ...ND) (GenTemplate, error) {
+		b, err := v.readFileOrString(x[0])
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to create tmpl template", err)
+		}
+		return NewStringGenTemplate(string(b)), nil
+	})
+}
+
+//
+// cast
+//
+
+// @title to_int(value) -> Int
+// @path syntax.functions.to_int
+// @document
+// See data.cast

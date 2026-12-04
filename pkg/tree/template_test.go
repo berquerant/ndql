@@ -46,20 +46,7 @@ func runGenTemplateTest(t *testing.T, cases []*genTemplateTestcase) {
 	}
 }
 
-func TestGenTemplate(t *testing.T) {
-	var (
-		regexpTestfile = filepath.Join(t.TempDir(), "regexp.txt")
-	)
-	const (
-		regexpTestContent = `a_key1=av1
-a_key2=av2
-b_key1=bv1
-b_key2=bv2`
-	)
-	if !assert.Nil(t, os.WriteFile(regexpTestfile, []byte(regexpTestContent), 0644)) {
-		return
-	}
-
+func TestGenTemplateExprLua(t *testing.T) {
 	runGenTemplateTest(t, []*genTemplateTestcase{
 		{
 			title: "expr const",
@@ -117,6 +104,16 @@ end`, "f"),
 			}),
 			want: []byte(`k1=1,k2=,k3=missing`),
 		},
+	})
+}
+
+func TestGenTemplateRegexp(t *testing.T) {
+	regexpTestfile := filepath.Join(t.TempDir(), "regexp.txt")
+	const regexpTestContent = "a_key1=av1\na_key2=av2\nb_key1=bv1\nb_key2=bv2"
+	if !assert.Nil(t, os.WriteFile(regexpTestfile, []byte(regexpTestContent), 0644)) {
+		return
+	}
+	runGenTemplateTest(t, []*genTemplateTestcase{
 		{
 			title: "regexp const",
 			g:     tree.NewRegexpGenTemplate(`a_key1`, `const`),
@@ -142,6 +139,11 @@ end`, "f"),
 			want: []byte(`b_key1=bv1
 b_key2=bv2`),
 		},
+	})
+}
+
+func TestGenTemplateStringShell(t *testing.T) {
+	runGenTemplateTest(t, []*genTemplateTestcase{
 		{
 			title: "string const",
 			g:     tree.NewStringGenTemplate(`const`),
