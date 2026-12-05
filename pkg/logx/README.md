@@ -6,6 +6,7 @@ Structured logging setup and `slog` attribute helpers for `ndql`, adding a custo
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `setup.go` | `LevelTrace` (`slog.Level(-8)`), `Setup`, `Trace`, and `TraceWith` configuring the default `slog` text handler. |
 | `attr.go` | Attribute formatting helpers (`Err`, `JSON`, `Format`, `String`, `Value`, `Verbose`), `OnTrace`, and `Error`. |
 

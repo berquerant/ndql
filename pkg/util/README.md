@@ -6,6 +6,7 @@ Small, general-purpose utilities for comparisons, numeric math, duration constru
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `util.go` | Process-exit helpers (`Fail`, `FailOnError`, `Must`, `MustOK`), boolean checks (`NoError`, `OK`), SHA-256 `Hash`, and `TempDir`. |
 | `compare.go` | `Comparable`, `CompareResult` (`CompareLess`, `CompareEqual`, `CompareGreater`, `CompareUnknown`), and generic `Compare`. |
 | `math.go` | `Number` constraint, generic arithmetic (`Add`, `Subtract`, `Multiply`, `Divide`), `Perm2`, float classification (`IsFinite`, `IsNaN`, `IsInfinite`), and angle conversion (`ToDegrees`, `ToRadians`). |

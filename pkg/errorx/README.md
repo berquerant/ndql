@@ -6,6 +6,7 @@ Error wrapping helpers and exit-code-bearing error type (`ExitError`) for `ndql`
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `error.go` | `ExitError` (`WithExitCode`, `Error`, `Unwrap`, `Code`) and formatting helpers (`WithValue`, `WithVerbose`, `WithJSON`, `AsString`). |
 
 ## Key API

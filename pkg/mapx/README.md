@@ -6,6 +6,7 @@ Concurrency-safe generic map (`Map[K, V]`) and shell environment variable expans
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `map.go` | `Map[K, V]` protected by `sync.RWMutex` with `Get`, `Set`, `Delete`, `Clone`, `Merge`, `Unwrap`, `Keys`, `Len`, and JSON marshaling/unmarshaling. |
 | `env.go` | `EnvMap` (`Map[string, string]`) and `Env` (`NewEnv`, `GetOrEnv`, `Expand`, `AsEnviron`) backed by `mvdan.cc/sh/v3/shell`. |
 

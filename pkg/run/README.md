@@ -6,6 +6,7 @@ High-level execution entry point (`Main`) wiring `pkg/config`, `pkg/parse`, `pkg
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `run.go` | Public `Main(ctx, c)` dispatcher and internal `runner` wrapper around `*config.Config` with deferred `c.Close()`. |
 | `query.go` | `ModeQuery` pipeline: parses SQL statements, wraps input in `iterx.ClonableIter`, runs each statement concurrently via `tree.AsChan` and `errgroup`, and writes resulting nodes. |
 | `dryrun.go` | `ModeDryrun` pipeline: parses SQL and dumps each AST via `parse.Dump` (`DumpModeText` or `DumpModeVerbose` when `--verbose` is set). |

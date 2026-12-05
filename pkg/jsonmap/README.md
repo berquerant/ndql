@@ -6,6 +6,7 @@ Generic dot-separated hierarchical map (`Map[T]`) with JSON marshaling and unmar
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `map.go` | `Map[T]` tree node (`NewMap`, `Set`, `Get`, `Value`, `Children`, `MarshalJSON`, `UnmarshalJSON`). |
 
 ## Key API

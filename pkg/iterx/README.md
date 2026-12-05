@@ -6,6 +6,7 @@ Generic Go `iter.Seq` combinators, replayable/clonable iterators, and composable
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `iter.go` | `Iter[T]` (`= iter.Seq[T]`), `Filter`, `Map`, `Always`, `Never`, `Identity`, and sentinel `ErrIgnore`. |
 | `clone.go` | `ClonableIter[T]` (`NewClonableIter`, `Clone`, `Values`, `Close`) pulling from a single `iter.Seq[T]` once and caching elements for multiple concurrent consumers. |
 | `function.go` | `Arity` (`Unary`, `Variadic`), `Function[T]` interface, four concrete function wrappers (`MapFunction`, `ReduceFunction`, `FanoutFunction`, `MultiMapFunction`), `Pipe`, conversions (`As*Function`), and `CombineFunction`. |

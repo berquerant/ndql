@@ -6,6 +6,7 @@ Generic LRU in-memory cache wrapper and pre-configured caches for templates, tem
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `hash.go` | Generic `Cache[T]` backed by a 100-entry `cache.LRU[string, T]` and factory constructors (`NewCache`, `NewTextTemplateCache`, `NewTmpFileCache`, `NewExprCache`, `NewLuaCache`). |
 
 ## Key API

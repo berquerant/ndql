@@ -6,6 +6,7 @@ Filesystem walkers, input `Source` abstractions (stdin, file, string, `io.Reader
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `walk.go` | `Walker`, `WalkerEntry`, `PathWalker` (recursive `filepath.Walk`), and `ReaderWalker` (line-delimited path stream with `os.Stat` metadata). |
 | `read.go` | `Source` interface and implementations: `ReaderSource`, `StdinSource`, `FileSource`, `StringSource`, and `NewFileOrStringSource`. |
 | `cache.go` | `ContentCache` interface and `FileContentCache` (100-entry LRU cache over `os.ReadFile`). |

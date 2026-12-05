@@ -6,14 +6,15 @@ Row (`Node`), typed value (`Data`), and value-operation (`Op`) model for `ndql`.
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `node.go` | `Node` (embedding `*mapx.Map[string, Data]`), `New`, `FromMap`, `FromWalkerEntry`, `Validate`, `ErrInvalidNode`, builtin getters, and JSON marshaling/unmarshaling. |
 | `key.go` | Built-in column constants (`KeyPath`, `KeySize`, `KeyIsDir`, `KeyModTime`, `KeyMode`), `BuiltinKeys`, and `IsBuiltinKey`. |
 | `data.go` | `Data` interface, 7 concrete types (`Null`, `Float`, `Int`, `Bool`, `String`, `Time`, `Duration`), and `DefaultData` (`Default`). |
 | `op.go` | `Op` wrapper over `Data`, type accessors (`Null`, `Float`, `Int`, `Bool`, `String`, `Time`, `Duration`), and sentinel errors (`ErrUnknownData`, `ErrUnavailable`). |
 | `json.go` | JSON marshaling/unmarshaling for `Op` (preserving typed values including RFC 3339 timestamps). |
-| `cast.go` | Explicit type conversions (`AsInt`, `AsFloat`, `AsBool`, `AsString`, `AsTime`, `AsDuration`). |
+| `cast.go` | Explicit type conversions (`AsNull`, `AsInt`, `AsFloat`, `AsBool`, `AsString`, `AsTime`, `AsDuration`). |
 | `add.go`, `subtract.go`, `multiply.go`, `divide.go`, `mod.go`, `inverse.go` | Arithmetic operations across numeric, string, time, and duration values. |
-| `bit.go`, `not.go`, `logical.go`, `compare.go`, `flow.go` | Bitwise shifts/inversion, logical `AND`/`OR`/`XOR`/`NOT`, ordering/equality (`CompareResult`), and conditional helpers (`If`, `IfNull`, `NullIf`, `Coalesce`, `Least`, `Greatest`). |
+| `bit.go`, `not.go`, `logical.go`, `compare.go`, `flow.go` | Bitwise shifts/inversion, logical `AND`/`OR`/`XOR`/`NOT`, ordering/equality (`CompareResult`), and conditional helpers (`If`, `IfNull`, `NullIf`). |
 | `math.go` | Math functions (`Abs`, `Sqrt`, `Pow`, trig/log/rounding) and constants (`E`, `Pi`, `Rand`). |
 | `string.go` | String and regexp operations (`Len`, `Lower`, `Upper`, `Substr`, `Replace`, `Trim`, `Format`, `SHA2`, `ConcatWS`, `Regexp*`). |
 | `time.go` | Time and duration operations (`Now`, `StrToTime`, `TimeFormat`, date/time components, `NewTime`, `Sleep`). |
