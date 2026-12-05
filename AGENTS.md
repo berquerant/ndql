@@ -153,6 +153,16 @@ Key constraints enforced by `mise run lint` (see [mise.toml](mise.toml) for exac
 - Every package under `pkg/` must have a dedicated `doc.go` containing **only** the Go package comment (`// Package <name> ...` and `package <name>`). Do not place implementation code in `doc.go`.
 - Every package under `pkg/` must have a `README.md` documenting its file layout, key types/APIs, usage examples, and test commands (following [pkg/parse/README.md](pkg/parse/README.md)).
 
+### Security & Capabilities Centralization
+
+All security restrictions, access controls, path filters, content-reading guards, and execution resource budgets **must be centralized in `pkg/capabilities`** as the single source of truth:
+
+- **Fail-Closed Zero Value**: The zero value of `capabilities.Policy` must enforce the strictest safe mode (deny-by-default).
+- **No Ad-Hoc Bypasses**: Do not scatter standalone security booleans or filter logic across `pkg/iox`, `pkg/tree`, `pkg/config`, `pkg/run`, or future `pkg/mcp`; every layer must consume `capabilities.Policy`.
+- **Dual-Layer Path Enforcement**: Path access policies (hidden-file exclusion, include/exclude regexes, symlink rules, sensitive-file denylist) must be enforced in **both** filesystem walkers (`pkg/iox`) and file-content readers (`ContentCache` / `grep`) so forged `path` columns in subqueries cannot bypass restrictions.
+- **Editable JSON Sensitive Denylist**: The minimal built-in sensitive-file denylist must live in a human-readable JSON file inside `pkg/capabilities` (embedded via `//go:embed`) so it can be audited and updated cleanly.
+- **Monotonic Narrowing for Untrusted Callers (MCP)**: Untrusted request parameters (such as future MCP tool arguments) may only narrow an operator-configured server policy via `Policy.Narrow(...)`; they must never widen capabilities, lift exclusions, enable `@file` source expansion, or exceed configured resource budgets.
+
 ### Testing Guidelines
 
 - Keep tests alongside their packages (`*_test.go`) and use `github.com/stretchr/testify`.
