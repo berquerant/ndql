@@ -41,6 +41,12 @@ func ParsePolicy(specs []string) (Policy, error) {
 	return capabilities.ParseSpecs(specs, IsKnownFunc)
 }
 
+// ParseMCPPolicy parses capability specifications for an MCP server, rejecting
+// capabilities and functions that require CapMCPForbidden (fs, env, exec, delay).
+func ParseMCPPolicy(specs []string) (Policy, error) {
+	return capabilities.ParseMCPSpecs(specs, lookupFuncRequiredCap, IsKnownFunc)
+}
+
 // Options configures execution policy for TreeVisitor and GenTemplate backends.
 // By default (zero value), safe mode is enabled (zero Policy{}, Policy.Caps == CapNone).
 type Options struct {

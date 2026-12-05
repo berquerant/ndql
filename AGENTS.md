@@ -12,7 +12,7 @@ To keep diagrams focused and readable, the architecture is split into three view
 
 ### 1. Package Layers & Dependencies
 
-`cmd/ndql` delegates `query`, `dryrun`, `list`, and `version` to `pkg/run`, whereas `explain` reads the embedded `docs.json` directly via `pkg/gopkg`.
+`cmd/ndql` delegates `query`, `dryrun`, `list`, and `version` to `pkg/run`, delegates `mcp` to `pkg/mcp`, and reads embedded `docs.json` directly via `pkg/gopkg` for `explain` (and passes it to `pkg/mcp`).
 
 ```mermaid
 flowchart TB
@@ -22,6 +22,7 @@ flowchart TB
     end
 
     subgraph Orchestration
+        MCP["pkg/mcp"]
         RUN["pkg/run"]
         CONFIG["pkg/config"]
     end
@@ -41,10 +42,20 @@ flowchart TB
     GOPKG["pkg/gopkg"]
     UTILS["Shared Utilities (cachex, errorx, jsonmap, logx, mapx, regexpx, util)"]
 
+    CLI -->|"mcp (stdio)"| MCP
     CLI -->|"query / dryrun / list / version"| RUN
     CLI --> CONFIG
+    CLI --> CAP
     CLI -->|"explain (embedded docs.json)"| GOPKG
     GENDOC --> GOPKG
+
+    MCP --> RUN
+    MCP --> CONFIG
+    MCP --> PARSE
+    MCP --> TREE
+    MCP --> IOX
+    MCP --> CAP
+    MCP --> GOPKG
 
     RUN --> CONFIG
     RUN --> PARSE
@@ -118,6 +129,7 @@ Avoid duplicating details documented elsewhere; consult the canonical file direc
 | CLI usage, examples, flags, install | [README.md](README.md), `cmd/ndql/*.go`, `ndql help` |
 | Execution modes, source notation (`@stdin`, `@-`, `@FILE`), Node I/O | [pkg/config/README.md](pkg/config/README.md) |
 | Mode dispatch & `query`/`dryrun`/`list`/`version` pipelines | [pkg/run/README.md](pkg/run/README.md) |
+| Least-privilege MCP server, startup ceiling, tool narrowing | [pkg/mcp/README.md](pkg/mcp/README.md) |
 | SQL grammar, operator precedence, AST, parser extension | [pkg/parse/README.md](pkg/parse/README.md) |
 | Query engine, generator backends (`grep`/`tmpl`/`sh`/`lua`/`expr`), adding SQL functions | [pkg/tree/README.md](pkg/tree/README.md) |
 | `Node`, built-in columns, `Data`/`Op` value model, adding operations | [pkg/node/README.md](pkg/node/README.md) |
@@ -165,10 +177,10 @@ Key constraints enforced by `mise run lint` (see [mise.toml](mise.toml) for exac
 All security restrictions, access controls, path filters, content-reading guards, and execution resource budgets **must be centralized in `pkg/capabilities`** as the single source of truth:
 
 - **Fail-Closed Zero Value**: The zero value of `capabilities.Policy` must enforce the strictest safe mode (deny-by-default).
-- **No Ad-Hoc Bypasses**: Do not scatter standalone security booleans or filter logic across `pkg/iox`, `pkg/tree`, `pkg/config`, `pkg/run`, or future `pkg/mcp`; every layer must consume `capabilities.Policy`.
+- **No Ad-Hoc Bypasses**: Do not scatter standalone security booleans or filter logic across `pkg/iox`, `pkg/tree`, `pkg/config`, `pkg/run`, or `pkg/mcp`; every layer must consume `capabilities.Policy`.
 - **Dual-Layer Path Enforcement**: Path access policies (hidden-file exclusion, include/exclude regexes, symlink rules, sensitive-file denylist) must be enforced in **both** filesystem walkers (`pkg/iox`) and file-content readers (`ContentCache` / `grep`) so forged `path` columns in subqueries cannot bypass restrictions.
 - **Editable JSON Sensitive Denylist**: The minimal built-in sensitive-file denylist must live in a human-readable JSON file inside `pkg/capabilities` (embedded via `//go:embed`) so it can be audited and updated cleanly.
-- **Monotonic Narrowing for Untrusted Callers (MCP)**: Untrusted request parameters (such as future MCP tool arguments) may only narrow an operator-configured server policy via `Policy.Narrow(...)`; they must never widen capabilities, lift exclusions, enable `@file` source expansion, or exceed configured resource budgets.
+- **Monotonic Narrowing for Untrusted Callers (MCP)**: Untrusted request parameters (such as MCP tool arguments in `pkg/mcp`) may only narrow an operator-configured server policy via `Policy.Narrow(...)`; they must never widen capabilities, lift exclusions, enable `@file`/`@stdin` source expansion, or exceed configured resource budgets.
 
 ### Testing Guidelines
 

@@ -196,6 +196,10 @@ func NewRootPathWalkerWithRoot(root *os.Root, baseDir, target string, opts ...Wa
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, target)
 	}
+	rel = canonicalRootTarget(root, absBase, rel, matcher)
+	if o.policy.Limits.MaxDepth > 0 && relDepth(".", filepath.ToSlash(rel)) > o.policy.Limits.MaxDepth {
+		return nil, fmt.Errorf("%w: path depth exceeds max_depth %d", capabilities.ErrLimitExceeded, o.policy.Limits.MaxDepth)
+	}
 	w := &RootPathWalker{
 		root:       root,
 		baseDir:    cleanBase,
@@ -237,6 +241,9 @@ func (w *RootPathWalker) Walk() iter.Seq[*WalkerEntry] {
 
 func (w *RootPathWalker) walkSingleFile() iter.Seq[*WalkerEntry] {
 	return func(yield func(*WalkerEntry) bool) {
+		if w.policy.Limits.MaxDepth > 0 && relDepth(".", filepath.ToSlash(w.singleFile)) > w.policy.Limits.MaxDepth {
+			return
+		}
 		info, _, ok := validateRootPathComponents(w.root, w.absBaseDir, w.singleFile, w.matcher)
 		if !ok {
 			return
@@ -268,7 +275,7 @@ func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
 				return nil
 			}
 			nativeRel := filepath.FromSlash(rel)
-			depth := relDepth(start, rel)
+			depth := relDepth(".", rel)
 			if d.IsDir() {
 				if !w.matcher.AllowDir(nativeRel) {
 					return fs.SkipDir

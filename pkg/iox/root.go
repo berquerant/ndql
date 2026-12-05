@@ -134,29 +134,46 @@ func allowByKind(matcher *capabilities.PathMatcher, canonical string, isDir bool
 }
 
 func checkSymlinkTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, bool) {
+	info, _, ok := resolveSymlinkTarget(root, absBaseDir, rel, matcher)
+	return info, ok
+}
+
+func resolveSymlinkTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, string, bool) {
 	if !matcher.FollowSymlinks() || absBaseDir == "" {
-		return nil, false
+		return nil, "", false
 	}
 	info, err := root.Stat(rel)
 	if err != nil {
-		return nil, false
+		return nil, "", false
 	}
 	realBase, err := filepath.EvalSymlinks(absBaseDir)
 	if err != nil {
-		return nil, false
+		return nil, "", false
 	}
 	realTarget, err := filepath.EvalSymlinks(filepath.Join(absBaseDir, rel))
 	if err != nil {
-		return nil, false
+		return nil, "", false
 	}
 	targetRel, err := filepath.Rel(realBase, realTarget)
 	if err != nil || !filepath.IsLocal(targetRel) {
-		return nil, false
+		return nil, "", false
 	}
 	if !allowByKind(matcher, capabilities.CanonicalRelPath(targetRel), info.IsDir()) {
-		return nil, false
+		return nil, "", false
 	}
-	return info, true
+	return info, targetRel, true
+}
+
+// canonicalRootTarget resolves rel to its real root-relative target when any path
+// component is a symlink (assuming validateRootPathComponents already succeeded).
+func canonicalRootTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) string {
+	if !matcher.FollowSymlinks() || absBaseDir == "" {
+		return rel
+	}
+	if _, targetRel, ok := resolveSymlinkTarget(root, absBaseDir, rel, matcher); ok {
+		return targetRel
+	}
+	return rel
 }
 
 func formatRootPath(baseDir, nativeRel string, emitRelative bool) string {

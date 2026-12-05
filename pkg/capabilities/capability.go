@@ -26,6 +26,12 @@ const (
 	CapSymlinks                         // allow following in-root symlinks
 	CapSensitive                        // lift minimal built-in JSON sensitive-file denylist
 	CapAll       = CapFS | CapEnv | CapExec | CapDelay | CapHidden | CapSymlinks | CapSensitive
+
+	// CapMCPAllowed is the maximum set of coarse capabilities that may be opted into
+	// on an MCP server via --allow.
+	CapMCPAllowed = CapHidden | CapSymlinks | CapSensitive
+	// CapMCPForbidden is the set of coarse capabilities permanently disallowed on an MCP server.
+	CapMCPForbidden = CapFS | CapEnv | CapExec | CapDelay
 )
 
 type capToken struct {

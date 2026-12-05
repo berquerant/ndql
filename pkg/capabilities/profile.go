@@ -1,12 +1,21 @@
 package capabilities
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 const (
 	// DefaultSafeMaxFileSize is the default per-file read limit (10 MiB) in safe mode.
 	DefaultSafeMaxFileSize int64 = 10 << 20
 	// DefaultMCPSearchMaxFileSize is the default per-file read limit (2 MiB) for MCP search.
 	DefaultMCPSearchMaxFileSize int64 = 2 << 20
+)
+
+const (
+	ProfileNameReadOnly = "readonly"
+	ProfileNameSearch   = "search"
 )
 
 // ProfileCLISafe returns the default safe-mode policy for CLI invocations.
@@ -16,7 +25,7 @@ func ProfileCLISafe() Policy {
 }
 
 // ProfileMCPReadOnly returns a least-privilege metadata-only policy for an MCP server.
-// File content reading (grep), @file expansion, hidden files, symlinks, and sensitive files
+// File content reading (grep), @file/@stdin expansion, hidden files, symlinks, and sensitive files
 // are all disabled, host paths are redacted to root-relative paths, and tight resource
 // budgets are applied.
 func ProfileMCPReadOnly() Policy {
@@ -31,6 +40,7 @@ func ProfileMCPReadOnly() Policy {
 		},
 		Source: SourcePolicy{
 			DenyAtFileSource: true,
+			DenyStdinSource:  true,
 			DenyIndexSource:  true,
 		},
 		Limits: LimitPolicy{
@@ -53,4 +63,16 @@ func ProfileMCPSearch() Policy {
 	p.Content.DenyRead = false
 	p.Content.MaxFileSize = DefaultMCPSearchMaxFileSize
 	return p
+}
+
+// ParseProfile resolves a named MCP security profile ("readonly" or "search").
+func ParseProfile(name string) (Policy, error) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case ProfileNameReadOnly:
+		return ProfileMCPReadOnly(), nil
+	case ProfileNameSearch:
+		return ProfileMCPSearch(), nil
+	default:
+		return Policy{}, fmt.Errorf("%w: unknown profile %q (expected %q or %q)", ErrInvalidCapability, name, ProfileNameReadOnly, ProfileNameSearch)
+	}
 }

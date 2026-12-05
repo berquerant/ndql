@@ -16,9 +16,10 @@ type ContentPolicy struct {
 	SkipBinary      bool  // reject content containing NUL bytes in prefix
 }
 
-// SourcePolicy controls input source expansion (e.g. @FILENAME).
+// SourcePolicy controls input source expansion (e.g. @FILENAME, @stdin).
 type SourcePolicy struct {
 	DenyAtFileSource bool // block @FILENAME expansion in CLI/MCP parameters
+	DenyStdinSource  bool // block @stdin/@- expansion (e.g. in MCP stdio servers)
 	DenyIndexSource  bool // block --index streams
 }
 
@@ -87,6 +88,18 @@ func (p Policy) AllowFunc(name string, requiredCap func(string) (Capability, boo
 	return ok
 }
 
+// Clone returns a deep copy of Policy so callers cannot mutate shared maps or slices.
+func (p Policy) Clone() Policy {
+	c := p
+	if len(p.AllowedFuncs) > 0 {
+		c.AllowedFuncs = maps.Clone(p.AllowedFuncs)
+	}
+	c.Path.IncludePatterns = slices.Clone(p.Path.IncludePatterns)
+	c.Path.IncludeGroups = cloneGroups(p.Path.IncludeGroups, nil)
+	c.Path.ExcludePatterns = slices.Clone(p.Path.ExcludePatterns)
+	return c
+}
+
 // Validate checks that all regexes and resource limits in Policy are valid.
 func (p Policy) Validate() error {
 	if _, err := CompilePathMatcher(p); err != nil {
@@ -119,6 +132,7 @@ func (p Policy) Merge(other Policy) Policy {
 		},
 		Source: SourcePolicy{
 			DenyAtFileSource: p.Source.DenyAtFileSource || other.Source.DenyAtFileSource,
+			DenyStdinSource:  p.Source.DenyStdinSource || other.Source.DenyStdinSource,
 			DenyIndexSource:  p.Source.DenyIndexSource || other.Source.DenyIndexSource,
 		},
 		Limits: LimitPolicy{
@@ -158,6 +172,7 @@ func (p Policy) Narrow(req Policy) Policy {
 		},
 		Source: SourcePolicy{
 			DenyAtFileSource: p.Source.DenyAtFileSource || req.Source.DenyAtFileSource,
+			DenyStdinSource:  p.Source.DenyStdinSource || req.Source.DenyStdinSource,
 			DenyIndexSource:  p.Source.DenyIndexSource || req.Source.DenyIndexSource,
 		},
 		Limits: LimitPolicy{
@@ -192,6 +207,28 @@ func ParseSpecs(specs []string, isKnownFunc func(string) bool) (Policy, error) {
 			if err := applyPolicyToken(&p, raw, isKnownFunc); err != nil {
 				return Policy{}, err
 			}
+		}
+	}
+	return p, nil
+}
+
+// ParseMCPSpecs parses capability specifications for an MCP server, rejecting any
+// coarse capability outside CapMCPAllowed (e.g. fs, env, exec, delay, all) and any
+// per-function override whose required capability intersects CapMCPForbidden.
+func ParseMCPSpecs(specs []string, requiredCap func(string) (Capability, bool), isKnownFunc func(string) bool) (Policy, error) {
+	p, err := ParseSpecs(specs, isKnownFunc)
+	if err != nil {
+		return Policy{}, err
+	}
+	if forbidden := p.Caps & CapMCPForbidden; forbidden != CapNone {
+		return Policy{}, fmt.Errorf("%w: capability %q is forbidden in MCP server mode", ErrCapabilityDenied, forbidden.String())
+	}
+	if len(p.AllowedFuncs) > 0 && requiredCap == nil {
+		return Policy{}, fmt.Errorf("%w: function capability resolver is required in MCP server mode", ErrCapabilityDenied)
+	}
+	for fn := range p.AllowedFuncs {
+		if req, restricted := requiredCap(fn); restricted && req&CapMCPForbidden != CapNone {
+			return Policy{}, fmt.Errorf("%w: function %q requires capability %q which is forbidden in MCP server mode", ErrCapabilityDenied, fn, req.String())
 		}
 	}
 	return p, nil
