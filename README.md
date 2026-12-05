@@ -64,6 +64,6 @@ See [docs](./docs/README.md)
 ## Install
 
 ``` shell
-make
+mise run build
 bin/ndql help
 ```
