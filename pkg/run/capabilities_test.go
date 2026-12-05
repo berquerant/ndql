@@ -146,4 +146,29 @@ func TestMCPBasePolicyMonotonicNarrowingE2E(t *testing.T) {
 		assert.Contains(t, out, `"v":"world"`)
 		assert.NotContains(t, out, ".env")
 	})
+
+	t.Run("invalid negative limit is rejected even when BasePolicy is set", func(t *testing.T) {
+		base := capabilities.ProfileMCPReadOnly()
+		_, err := runConfig(t, &config.Config{
+			Mode:       config.ModeQuery,
+			Root:       rootDir,
+			MaxDepth:   -1,
+			BasePolicy: &base,
+			Args:       []string{`select path where not is_dir`, rootDir},
+		})
+		assert.ErrorIs(t, err, capabilities.ErrInvalidCapability)
+	})
+
+	t.Run("MaxOutputBytes rejects oversized row before writing to stdout", func(t *testing.T) {
+		base := capabilities.ProfileMCPReadOnly()
+		base.Limits.MaxOutputBytes = 5
+		out, err := runConfig(t, &config.Config{
+			Mode:       config.ModeQuery,
+			Root:       rootDir,
+			BasePolicy: &base,
+			Args:       []string{`select path where not is_dir`, rootDir},
+		})
+		assert.ErrorIs(t, err, capabilities.ErrLimitExceeded)
+		assert.Empty(t, out)
+	})
 }

@@ -132,18 +132,43 @@ func (m *PathMatcher) AllowRead(rel string) bool {
 }
 
 func (m *PathMatcher) isDenied(canonical string) bool {
+	if strings.HasPrefix(canonical, "/") || canonical == ".." || strings.HasPrefix(canonical, "../") {
+		return true
+	}
 	if !m.allowHidden && IsHiddenPath(canonical) {
 		return true
 	}
-	if !m.allowSensitive && m.sensitive != nil && m.sensitive.Match(canonical) {
-		return true
-	}
-	for _, re := range m.excludes {
-		if re.MatchString(canonical) {
+	for prefix := range pathPrefixes(canonical) {
+		if m.isSinglePathDenied(prefix) {
 			return true
 		}
 	}
 	return false
+}
+
+func (m *PathMatcher) isSinglePathDenied(p string) bool {
+	if !m.allowSensitive && m.sensitive != nil && m.sensitive.Match(p) {
+		return true
+	}
+	for _, re := range m.excludes {
+		if re.MatchString(p) {
+			return true
+		}
+	}
+	return false
+}
+
+func pathPrefixes(canonical string) func(func(string) bool) {
+	return func(yield func(string) bool) {
+		for i := 0; i < len(canonical); i++ {
+			if canonical[i] == '/' {
+				if !yield(canonical[:i]) {
+					return
+				}
+			}
+		}
+		yield(canonical)
+	}
 }
 
 func (m *PathMatcher) matchesIncludes(canonical string) bool {

@@ -140,4 +140,17 @@ func TestRootFileContentCacheCapabilitiesGuards(t *testing.T) {
 
 	_, err = cc.Get(filepath.Join(rootDir, "bin.dat"))
 	assert.ErrorIs(t, err, iox.ErrContentReadDenied)
+
+	// Intermediate directory symlink pointing to hidden dir (.git) must be rejected
+	require.NoError(t, os.MkdirAll(filepath.Join(rootDir, ".git"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, ".git", "config"), []byte("git-secret"), 0644))
+	require.NoError(t, os.Symlink(".git", filepath.Join(rootDir, "pub")))
+
+	_, err = cc.Get(filepath.Join(rootDir, "pub", "config"))
+	assert.ErrorIs(t, err, capabilities.ErrPathDenied)
+
+	// Even with CapSymlinks enabled, pub/config resolves to .git/config and must still be denied
+	ccSym := iox.NewRootFileContentCache(root, rootDir, "", iox.WithPolicy(capabilities.Policy{Caps: capabilities.CapSymlinks}))
+	_, err = ccSym.Get(filepath.Join(rootDir, "pub", "config"))
+	assert.ErrorIs(t, err, capabilities.ErrPathDenied)
 }

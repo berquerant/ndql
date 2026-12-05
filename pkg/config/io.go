@@ -230,17 +230,29 @@ func (c *Config) fixNodeKeys(n *node.Node) *node.Node {
 	return r
 }
 
+func (c *Config) MarshalNode(n *node.Node) ([]byte, error) {
+	b, err := json.Marshal(c.fixNodeKeys(n))
+	if err != nil {
+		logx.Error(err, "Failed to marshal output")
+		return nil, err
+	}
+	return append(b, '\n'), nil
+}
+
+func (c *Config) WriteBytes(b []byte) (int, error) {
+	return c.Stdout.Write(b)
+}
+
 func (c *Config) WriteNode(n *node.Node) {
 	_, _ = c.WriteNodeBytes(n)
 }
 
 func (c *Config) WriteNodeBytes(n *node.Node) (int, error) {
-	b, err := json.Marshal(c.fixNodeKeys(n))
+	b, err := c.MarshalNode(n)
 	if err != nil {
-		logx.Error(err, "Failed to marshal output")
 		return 0, err
 	}
-	return fmt.Fprintf(c.Stdout, "%s\n", b)
+	return c.WriteBytes(b)
 }
 
 func (s *Sources) ReadInput() (iter.Seq[*node.Node], error) {

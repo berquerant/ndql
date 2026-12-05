@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/logx"
@@ -78,7 +77,7 @@ func (w *RootReaderWalker) resolveEntry(rawPath string) (*WalkerEntry, bool) {
 		slog.Warn("RootReaderWalker skipped path outside root", slog.String("path", rawPath))
 		return nil, false
 	}
-	info, ok := checkRootEntry(w.root, w.absBaseDir, rel, w.matcher)
+	info, _, ok := validateRootPathComponents(w.root, w.absBaseDir, rel, w.matcher)
 	if !ok {
 		return nil, false
 	}
@@ -123,7 +122,11 @@ func NewRootPathWalker(base string, opts ...WalkOption) (*RootPathWalker, error)
 		if err != nil {
 			return nil, err
 		}
-		absBase, _ := filepath.Abs(cleanBase)
+		absBase, err := filepath.Abs(cleanBase)
+		if err != nil {
+			_ = root.Close()
+			return nil, err
+		}
 		return &RootPathWalker{
 			root:       root,
 			baseDir:    cleanBase,
@@ -148,7 +151,11 @@ func newSingleFileRootPathWalker(cleanBase string, policy capabilities.Policy, m
 		_ = root.Close()
 		return nil, err
 	}
-	absBase, _ := filepath.Abs(parentDir)
+	absBase, err := filepath.Abs(parentDir)
+	if err != nil {
+		_ = root.Close()
+		return nil, err
+	}
 	return &RootPathWalker{
 		root:       root,
 		baseDir:    parentDir,
@@ -185,9 +192,9 @@ func NewRootPathWalkerWithRoot(root *os.Root, baseDir, target string, opts ...Wa
 	if err != nil || !filepath.IsLocal(rel) {
 		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
 	}
-	info, err := root.Stat(rel)
-	if err != nil {
-		return nil, err
+	info, _, ok := validateRootPathComponents(root, absBase, rel, matcher)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, target)
 	}
 	w := &RootPathWalker{
 		root:       root,
@@ -230,7 +237,7 @@ func (w *RootPathWalker) Walk() iter.Seq[*WalkerEntry] {
 
 func (w *RootPathWalker) walkSingleFile() iter.Seq[*WalkerEntry] {
 	return func(yield func(*WalkerEntry) bool) {
-		info, ok := checkRootEntry(w.root, w.absBaseDir, w.singleFile, w.matcher)
+		info, _, ok := validateRootPathComponents(w.root, w.absBaseDir, w.singleFile, w.matcher)
 		if !ok {
 			return
 		}
@@ -311,80 +318,4 @@ func (w *RootPathWalker) resolveDirEntry(nativeRel string, d fs.DirEntry) (fs.Fi
 		return nil, false
 	}
 	return info, true
-}
-
-func checkRootEntry(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, bool) {
-	info, err := root.Lstat(rel)
-	if err != nil {
-		return nil, false
-	}
-	if info.Mode()&fs.ModeSymlink != 0 {
-		if !matcher.AllowFile(rel) {
-			return nil, false
-		}
-		return checkSymlinkTarget(root, absBaseDir, rel, matcher)
-	}
-	if info.IsDir() {
-		if !matcher.AllowDir(rel) {
-			return nil, false
-		}
-		return info, true
-	}
-	if !matcher.AllowFile(rel) {
-		return nil, false
-	}
-	return info, true
-}
-
-func checkSymlinkTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, bool) {
-	if !matcher.FollowSymlinks() {
-		return nil, false
-	}
-	info, err := root.Stat(rel)
-	if err != nil {
-		return nil, false
-	}
-	if absBaseDir != "" {
-		realTarget, err := filepath.EvalSymlinks(filepath.Join(absBaseDir, rel))
-		if err != nil {
-			return nil, false
-		}
-		realBase, err := filepath.EvalSymlinks(absBaseDir)
-		if err != nil {
-			realBase = absBaseDir
-		}
-		targetRel, err := filepath.Rel(realBase, realTarget)
-		if err != nil || !filepath.IsLocal(targetRel) {
-			return nil, false
-		}
-		if info.IsDir() {
-			if !matcher.AllowDir(targetRel) {
-				return nil, false
-			}
-		} else if !matcher.AllowFile(targetRel) {
-			return nil, false
-		}
-	}
-	return info, true
-}
-
-func formatRootPath(baseDir, nativeRel string, emitRelative bool) string {
-	if emitRelative {
-		return capabilities.CanonicalRelPath(nativeRel)
-	}
-	return filepath.Join(baseDir, nativeRel)
-}
-
-func relDepth(start, rel string) int {
-	if rel == start || rel == "." {
-		return 0
-	}
-	trimmed := rel
-	if start != "." && strings.HasPrefix(rel, start+"/") {
-		trimmed = strings.TrimPrefix(rel, start+"/")
-	}
-	if trimmed == "" || trimmed == "." {
-		return 0
-	}
-	return strings.Count(trimmed, "/") + 1
 }

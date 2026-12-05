@@ -86,11 +86,11 @@ flowchart LR
 
     CLONE --> EXEC["pkg/tree.AsChan (worker pool: --concurrency)"]
     VISITOR -->|"iterx.Function[*node.Node]"| EXEC
-    EXEC --> OUT["Config.WriteNode (JSON / --raw)"]
+    EXEC --> OUT["Config.MarshalNode / WriteBytes (outputBudget, JSON / --raw)"]
 ```
 
 - `dryrun` stops after `pkg/parse` and dumps the AST (`parse.Dump`).
-- `list` streams `Sources.ReadInput()` directly to `Config.WriteNode` without `pkg/parse` or `pkg/tree`.
+- `list` streams `Sources.ReadInput()` directly through `outputBudget` (`Config.MarshalNode` / `WriteBytes`) without `pkg/parse` or `pkg/tree`.
 
 ### 3. Documentation Generation & `explain` Pipeline
 

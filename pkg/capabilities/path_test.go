@@ -115,4 +115,18 @@ func TestPathMatcherIncludeExcludePrecedence(t *testing.T) {
 	assert.False(t, m.AllowFile("src/main_test.go"), "exclude overrides include")
 	assert.False(t, m.AllowFile("pkg/internal/a.go"), "exclude overrides include")
 	assert.False(t, m.AllowFile("README.md"), "not in include list")
+
+	// Defense-in-depth: non-local paths and ancestor-excluded paths are denied
+	assert.False(t, m.AllowFile("../src/main.go"), "parent traversal denied")
+	assert.False(t, m.AllowFile("/etc/passwd"), "absolute path denied")
+
+	mAnc, err := capabilities.CompilePathMatcher(capabilities.Policy{
+		Path: capabilities.PathPolicy{
+			ExcludePatterns: []string{`^private$`},
+		},
+	})
+	require.NoError(t, err)
+	assert.False(t, mAnc.AllowDir("private"))
+	assert.False(t, mAnc.AllowFile("private/a.txt"), "ancestor dir exclude applies to descendants")
+	assert.False(t, mAnc.AllowRead("private/a.txt"))
 }

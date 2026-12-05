@@ -64,5 +64,3 @@ func (g RegexpGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 
 	return bytes.Join(result, []byte("\n")), nil
 }
-
-var regexpGenTemplateCache = iox.NewFileContentCache()

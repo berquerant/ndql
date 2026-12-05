@@ -3,12 +3,28 @@ package run
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/parse"
 	"github.com/berquerant/ndql/pkg/tree"
 	"golang.org/x/sync/errgroup"
 )
+
+func effectiveConcurrency(requested uint, maxConcurrency int) int {
+	concurrency := 1
+	if requested > 0 {
+		if requested > uint(math.MaxInt) {
+			concurrency = math.MaxInt
+		} else {
+			concurrency = int(requested)
+		}
+	}
+	if maxConcurrency > 0 && concurrency > maxConcurrency {
+		return maxConcurrency
+	}
+	return concurrency
+}
 
 func (r *runner) query(ctx context.Context) error {
 	if err := r.SetupSources(); err != nil {
@@ -48,7 +64,7 @@ func (r *runner) query(ctx context.Context) error {
 		recvCs[i] = recvC
 		eg.Go(func() error {
 			for n := range recvC {
-				if err := budget.write(r.WriteNodeBytes, n); err != nil {
+				if err := budget.write(r.MarshalNode, r.WriteBytes, n); err != nil {
 					return err
 				}
 			}
@@ -56,10 +72,7 @@ func (r *runner) query(ctx context.Context) error {
 		})
 	}
 
-	concurrency := int(r.Concurrency)
-	if maxC := policy.Limits.MaxConcurrency; maxC > 0 && (concurrency == 0 || concurrency > maxC) {
-		concurrency = maxC
-	}
+	concurrency := effectiveConcurrency(r.Concurrency, policy.Limits.MaxConcurrency)
 	treeOpts := []tree.Option{
 		tree.WithPolicy(policy),
 		tree.WithContentCache(r.Sources.ContentCache()),

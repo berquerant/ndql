@@ -9,7 +9,7 @@ Runtime configuration, execution modes, source notation parsing (`@stdin`, `@-`,
 | `doc.go` | Package comment for `go doc`. |
 | `config.go` | `Config` struct (CLI flag fields including `--root`, `--allow`, `--unsafe`, `--path-include`, `--path-exclude`, `--max-depth`, `--max-file-size`, `--max-rows`, `--timeout`, optional `BasePolicy` ceiling, I/O writers, resolved `Sources`), `Policy` (returning validated `capabilities.Policy`), `SetupLogger`, `SetupQuery`, and `Close`. |
 | `mode.go` | `Mode` enum (`ModeQuery`, `ModeDryrun`, `ModeList`, `ModeVersion`, `ModeUnknown`), `NewMode`, `ErrUnknownMode`, and `(*Config).SetupSources` mode-specific argument and policy validation. |
-| `io.go` | `Sources`, source constructors (`NewSource`/`NewSourceWithPolicy`, `NewSourceOrRaw`/`NewSourceOrRawWithPolicy`, `NewQuerySource`/`NewQuerySourceWithPolicy`, `NewPathSource`/`NewPathSourceWithPolicy`, `NewRootedPathSource`/`NewRootedPathSourceWithPolicy`, `NewIndexSource`), stdin conflict detection (`HasStdinConflict`), `ReadInputFromWalker`, `ReadInputFromSource`, `(*Sources).ReadInput`, `(*Sources).ContentCache`, `(*Sources).Close`, `(*Config).WriteNode`, and `(*Config).WriteNodeBytes`. |
+| `io.go` | `Sources`, source constructors (`NewSource`/`NewSourceWithPolicy`, `NewSourceOrRaw`/`NewSourceOrRawWithPolicy`, `NewQuerySource`/`NewQuerySourceWithPolicy`, `NewPathSource`/`NewPathSourceWithPolicy`, `NewRootedPathSource`/`NewRootedPathSourceWithPolicy`, `NewIndexSource`), stdin conflict detection (`HasStdinConflict`), `ReadInputFromWalker`, `ReadInputFromSource`, `(*Sources).ReadInput`, `(*Sources).ContentCache`, `(*Sources).Close`, `(*Config).MarshalNode`, `(*Config).WriteBytes`, `(*Config).WriteNode`, and `(*Config).WriteNodeBytes`. |
 
 ## Source Notation & Modes
 

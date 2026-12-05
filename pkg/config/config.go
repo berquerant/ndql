@@ -67,11 +67,14 @@ func (c Config) Policy() (capabilities.Policy, error) {
 	p.Limits.MaxOutputRows = c.MaxRows
 	p.Limits.Timeout = c.Timeout
 
-	if c.BasePolicy != nil {
-		p = c.BasePolicy.Narrow(p)
-	}
 	if err := p.Validate(); err != nil {
 		return capabilities.Policy{}, err
+	}
+	if c.BasePolicy != nil {
+		p = c.BasePolicy.Narrow(p)
+		if err := p.Validate(); err != nil {
+			return capabilities.Policy{}, err
+		}
 	}
 	return p, nil
 }

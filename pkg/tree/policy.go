@@ -42,7 +42,7 @@ func ParsePolicy(specs []string) (Policy, error) {
 }
 
 // Options configures execution policy for TreeVisitor and GenTemplate backends.
-// By default (zero value), safe mode is enabled (Policy == CapNone).
+// By default (zero value), safe mode is enabled (zero Policy{}, Policy.Caps == CapNone).
 type Options struct {
 	Policy       Policy
 	ContentCache iox.ContentCache
@@ -101,7 +101,7 @@ func (o Options) contentCache() iox.ContentCache {
 		return o.ContentCache
 	}
 	if o.Policy.AllowFS() {
-		return regexpGenTemplateCache
+		return iox.NewFileContentCache(iox.WithPolicy(o.Policy))
 	}
 	return iox.NewDenyContentCache(ErrUnsafeOperation)
 }

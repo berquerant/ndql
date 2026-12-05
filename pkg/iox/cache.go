@@ -31,27 +31,61 @@ type ContentCache interface {
 	Get(filename string) ([]byte, error)
 }
 
-func NewFileContentCache() *FileContentCache {
-	return &FileContentCache{
-		c: util.Must(cache.NewLRU(contentCacheSize, func(filename string) ([]byte, error) {
-			x, err := os.ReadFile(filename)
-			if err != nil {
-				logx.Trace("FileContentCache", slog.String("filename", filename), logx.Err(err))
-			} else {
-				logx.Trace("FileContentCache", slog.String("filename", filename), slog.Int("size", len(x)))
-			}
-			return x, err
-		})),
-	}
+// FileContentCache reads and caches host files while enforcing capabilities.Policy.
+type FileContentCache struct {
+	policy  capabilities.Policy
+	matcher *capabilities.PathMatcher
+	c       *cache.LRU[string, []byte]
 }
 
-type FileContentCache struct {
-	c *cache.LRU[string, []byte]
+func NewFileContentCache(opts ...WalkOption) *FileContentCache {
+	o := newWalkOptions(opts...)
+	matcher, _ := capabilities.CompilePathMatcher(o.policy)
+	fc := &FileContentCache{
+		policy:  o.policy,
+		matcher: matcher,
+	}
+	fc.c = util.Must(cache.NewLRU(contentCacheSize, fc.readHostFile))
+	return fc
 }
 
 var _ ContentCache = &FileContentCache{}
 
+func (c *FileContentCache) readHostFile(filename string) ([]byte, error) {
+	lstat, err := os.Lstat(filename)
+	if err != nil {
+		return nil, err
+	}
+	if lstat.Mode()&fs.ModeSymlink != 0 && !c.matcher.FollowSymlinks() {
+		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, filename)
+	}
+	statInfo := lstat
+	if lstat.Mode()&fs.ModeSymlink != 0 {
+		statInfo, err = os.Stat(filename)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if !c.policy.Content.AllowNonRegular && !statInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: non-regular file %s", ErrContentReadDenied, filename)
+	}
+	f, err := os.Open(filename)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		_ = f.Close()
+	}()
+	return readBoundedFile(f, filename, c.policy, lstat, !c.matcher.FollowSymlinks())
+}
+
 func (c *FileContentCache) Get(filename string) ([]byte, error) {
+	if c.policy.Content.DenyRead {
+		return nil, fmt.Errorf("%w: %s", ErrContentReadDenied, filename)
+	}
+	if c.matcher == nil || !c.matcher.AllowRead(rootlessRelPath(filename)) {
+		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, filename)
+	}
 	return c.c.Get(filename)
 }
 
@@ -88,6 +122,13 @@ func NewRootFileContentCache(root *os.Root, baseDir, singleFile string, opts ...
 }
 
 func (c *RootFileContentCache) readConfinedFile(rel string) ([]byte, error) {
+	resolvedInfo, leafLstat, ok := validateRootPathComponents(c.root, c.absBaseDir, rel, c.matcher)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, rel)
+	}
+	if !c.policy.Content.AllowNonRegular && !resolvedInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: non-regular file %s", ErrContentReadDenied, rel)
+	}
 	f, err := c.root.Open(rel)
 	if err != nil {
 		logx.Trace("RootFileContentCache", slog.String("rel", rel), logx.Err(err))
@@ -96,38 +137,7 @@ func (c *RootFileContentCache) readConfinedFile(rel string) ([]byte, error) {
 	defer func() {
 		_ = f.Close()
 	}()
-
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !c.policy.Content.AllowNonRegular && !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: non-regular file %s", ErrContentReadDenied, rel)
-	}
-
-	maxSize := c.policy.EffectiveMaxFileSize()
-	if maxSize > 0 && info.Size() > maxSize {
-		return nil, fmt.Errorf("%w: file %s exceeds max size %d", capabilities.ErrLimitExceeded, rel, maxSize)
-	}
-
-	var x []byte
-	if maxSize > 0 {
-		x, err = io.ReadAll(io.LimitReader(f, maxSize+1))
-		if err == nil && int64(len(x)) > maxSize {
-			return nil, fmt.Errorf("%w: file %s exceeds max size %d", capabilities.ErrLimitExceeded, rel, maxSize)
-		}
-	} else {
-		x, err = io.ReadAll(f)
-	}
-	if err != nil {
-		logx.Trace("RootFileContentCache", slog.String("rel", rel), logx.Err(err))
-		return nil, err
-	}
-	if c.policy.Content.SkipBinary && isBinaryContent(x) {
-		return nil, fmt.Errorf("%w: binary file %s", ErrContentReadDenied, rel)
-	}
-	logx.Trace("RootFileContentCache", slog.String("rel", rel), slog.Int("size", len(x)))
-	return x, nil
+	return readBoundedFile(f, rel, c.policy, leafLstat, !c.matcher.FollowSymlinks())
 }
 
 func (c *RootFileContentCache) Get(filename string) ([]byte, error) {
@@ -144,19 +154,51 @@ func (c *RootFileContentCache) Get(filename string) ([]byte, error) {
 	if c.singleFile != "" && rel != c.singleFile {
 		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, filename)
 	}
-	if !c.matcher.AllowRead(rel) {
+	resolvedInfo, _, ok := validateRootPathComponents(c.root, c.absBaseDir, rel, c.matcher)
+	if !ok {
 		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, filename)
 	}
-	lstat, err := c.root.Lstat(rel)
+	if !c.policy.Content.AllowNonRegular && !resolvedInfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: non-regular file %s", ErrContentReadDenied, filename)
+	}
+	return c.c.Get(rel)
+}
+
+func readBoundedFile(f *os.File, label string, policy capabilities.Policy, expectedLstat fs.FileInfo, checkSameFile bool) ([]byte, error) {
+	info, err := f.Stat()
 	if err != nil {
 		return nil, err
 	}
-	if lstat.Mode()&fs.ModeSymlink != 0 {
-		if _, ok := checkSymlinkTarget(c.root, c.absBaseDir, rel, c.matcher); !ok {
-			return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, filename)
-		}
+	if !policy.Content.AllowNonRegular && !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: non-regular file %s", ErrContentReadDenied, label)
 	}
-	return c.c.Get(rel)
+	if checkSameFile && expectedLstat != nil && !os.SameFile(expectedLstat, info) {
+		return nil, fmt.Errorf("%w: file changed concurrently %s", capabilities.ErrPathDenied, label)
+	}
+
+	maxSize := policy.EffectiveMaxFileSize()
+	if maxSize > 0 && info.Size() > maxSize {
+		return nil, fmt.Errorf("%w: file %s exceeds max size %d", capabilities.ErrLimitExceeded, label, maxSize)
+	}
+
+	var x []byte
+	if maxSize > 0 {
+		x, err = io.ReadAll(io.LimitReader(f, maxSize+1))
+		if err == nil && int64(len(x)) > maxSize {
+			return nil, fmt.Errorf("%w: file %s exceeds max size %d", capabilities.ErrLimitExceeded, label, maxSize)
+		}
+	} else {
+		x, err = io.ReadAll(f)
+	}
+	if err != nil {
+		logx.Trace("ContentCache", slog.String("file", label), logx.Err(err))
+		return nil, err
+	}
+	if policy.Content.SkipBinary && isBinaryContent(x) {
+		return nil, fmt.Errorf("%w: binary file %s", ErrContentReadDenied, label)
+	}
+	logx.Trace("ContentCache", slog.String("file", label), slog.Int("size", len(x)))
+	return x, nil
 }
 
 func isBinaryContent(data []byte) bool {
