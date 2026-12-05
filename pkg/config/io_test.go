@@ -10,7 +10,7 @@ import (
 )
 
 func TestNewSourceWithPolicyDenyStdinAndAtFile(t *testing.T) {
-	mcpPolicy := capabilities.ProfileMCPReadOnly()
+	mcpPolicy := capabilities.ProfileMCPMetadata()
 
 	t.Run("rejects @stdin and @- when DenyStdinSource is true", func(t *testing.T) {
 		for _, src := range []string{"@stdin", "@-"} {

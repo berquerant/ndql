@@ -14,7 +14,7 @@ const (
 )
 
 const (
-	ProfileNameReadOnly = "readonly"
+	ProfileNameMetadata = "metadata"
 	ProfileNameSearch   = "search"
 )
 
@@ -24,11 +24,11 @@ func ProfileCLISafe() Policy {
 	return Policy{}
 }
 
-// ProfileMCPReadOnly returns a least-privilege metadata-only policy for an MCP server.
+// ProfileMCPMetadata returns a least-privilege metadata-only policy for an MCP server.
 // File content reading (grep), @file/@stdin expansion, hidden files, symlinks, and sensitive files
 // are all disabled, host paths are redacted to root-relative paths, and tight resource
 // budgets are applied.
-func ProfileMCPReadOnly() Policy {
+func ProfileMCPMetadata() Policy {
 	return Policy{
 		Caps: CapNone,
 		Path: PathPolicy{
@@ -59,20 +59,20 @@ func ProfileMCPReadOnly() Policy {
 // confined file-content search (grep) in addition to metadata queries, while enforcing
 // hidden/sensitive/symlink exclusions, binary skipping, and tight resource budgets.
 func ProfileMCPSearch() Policy {
-	p := ProfileMCPReadOnly()
+	p := ProfileMCPMetadata()
 	p.Content.DenyRead = false
 	p.Content.MaxFileSize = DefaultMCPSearchMaxFileSize
 	return p
 }
 
-// ParseProfile resolves a named MCP security profile ("readonly" or "search").
+// ParseProfile resolves a named MCP security profile ("metadata" or "search").
 func ParseProfile(name string) (Policy, error) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case ProfileNameReadOnly:
-		return ProfileMCPReadOnly(), nil
+	case ProfileNameMetadata:
+		return ProfileMCPMetadata(), nil
 	case ProfileNameSearch:
 		return ProfileMCPSearch(), nil
 	default:
-		return Policy{}, fmt.Errorf("%w: unknown profile %q (expected %q or %q)", ErrInvalidCapability, name, ProfileNameReadOnly, ProfileNameSearch)
+		return Policy{}, fmt.Errorf("%w: unknown profile %q (expected %q or %q)", ErrInvalidCapability, name, ProfileNameMetadata, ProfileNameSearch)
 	}
 }

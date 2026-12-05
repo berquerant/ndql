@@ -23,7 +23,7 @@ type mcpFlags struct {
 	Trace          bool          `name:"trace" usage:"enable trace logs (written to stderr)"`
 	Quiet          bool          `name:"quiet" short:"q" usage:"quiet logs except errors"`
 	Root           string        `name:"root" usage:"root directory to confine all MCP operations (required)"`
-	Profile        string        `name:"profile" default:"readonly" usage:"security profile ceiling: readonly (metadata-only) or search (metadata + confined grep)"`
+	Profile        string        `name:"profile" default:"metadata" usage:"security profile ceiling: metadata (metadata-only) or search (metadata + confined grep)"`
 	Allow          []string      `name:"allow" usage:"allow additional safe MCP capabilities (hidden, symlinks, sensitive, or safe func:<name>; fs/env/exec/delay are forbidden)"`
 	PathInclude    []string      `name:"path-include" usage:"ceiling allowlist regex for root-relative paths (repeatable)"`
 	PathExclude    []string      `name:"path-exclude" usage:"ceiling denylist regex for root-relative paths; overrides path-include (repeatable)"`
@@ -68,7 +68,7 @@ Start an MCP server with confined grep search and custom row/timeout ceilings:
 Expose only the list and explain tools:
 
     ndql mcp --root . --tools ndql_list,ndql_explain
-`, capabilities.ProfileNameReadOnly, capabilities.ProfileNameSearch, strings.Join(ndqlmcp.AllToolNames(), "\n- ")),
+`, capabilities.ProfileNameMetadata, capabilities.ProfileNameSearch, strings.Join(ndqlmcp.AllToolNames(), "\n- ")),
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		var f mcpFlags

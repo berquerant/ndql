@@ -35,7 +35,7 @@ func NewServer(cfg ServerConfig) (*Server, error) {
 	}
 	profile := strings.TrimSpace(cfg.Profile)
 	if profile == "" {
-		profile = capabilities.ProfileNameReadOnly
+		profile = capabilities.ProfileNameMetadata
 	}
 	version := strings.TrimSpace(cfg.Version)
 	if version == "" {

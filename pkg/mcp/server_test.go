@@ -112,7 +112,7 @@ func TestMCPServerListToolsAndMetadata(t *testing.T) {
 		res, err := session.CallTool(ctx, &gomcp.CallToolParams{Name: ndqlmcp.ToolPolicy})
 		require.NoError(t, err)
 		out := decodeStructured[ndqlmcp.PolicyOutput](t, res)
-		assert.Equal(t, capabilities.ProfileNameReadOnly, out.Profile)
+		assert.Equal(t, capabilities.ProfileNameMetadata, out.Profile)
 		assert.Equal(t, "v1.2.3", out.Version)
 		assert.False(t, out.ContentReadEnabled)
 		assert.Equal(t, int64(0), out.Limits.MaxFileSize)
@@ -154,7 +154,7 @@ func TestMCPServerQueryAndListProfiles(t *testing.T) {
 	root := setupTestWorkspace(t)
 	ctx := context.Background()
 
-	t.Run("readonly profile lists root-relative paths and blocks grep/exec/env", func(t *testing.T) {
+	t.Run("metadata profile lists root-relative paths and blocks grep/exec/env", func(t *testing.T) {
 		session, cleanup := startInMemoryClient(t, ndqlmcp.ServerConfig{Root: root})
 		defer cleanup()
 
@@ -174,7 +174,7 @@ func TestMCPServerQueryAndListProfiles(t *testing.T) {
 			assert.NotContains(t, p, root, "must not leak host root path")
 		}
 
-		// Content reading (grep) and unsafe functions must be denied in readonly profile.
+		// Content reading (grep) and unsafe functions must be denied in metadata profile.
 		for _, q := range []string{
 			`select grep("hello", "m=$0") where not is_dir`,
 			`select sh("echo pwned") where not is_dir`,

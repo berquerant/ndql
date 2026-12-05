@@ -97,8 +97,8 @@ func TestMCPBasePolicyMonotonicNarrowingE2E(t *testing.T) {
 	queryFile := filepath.Join(t.TempDir(), "q.sql")
 	require.NoError(t, os.WriteFile(queryFile, []byte("select path"), 0644))
 
-	t.Run("ProfileMCPReadOnly blocks @file query, blocks grep, emits relative paths, and ignores --unsafe", func(t *testing.T) {
-		base := capabilities.ProfileMCPReadOnly()
+	t.Run("ProfileMCPMetadata blocks @file query, blocks grep, emits relative paths, and ignores --unsafe", func(t *testing.T) {
+		base := capabilities.ProfileMCPMetadata()
 
 		// @file query source is blocked
 		_, err := runConfig(t, &config.Config{
@@ -148,7 +148,7 @@ func TestMCPBasePolicyMonotonicNarrowingE2E(t *testing.T) {
 	})
 
 	t.Run("invalid negative limit is rejected even when BasePolicy is set", func(t *testing.T) {
-		base := capabilities.ProfileMCPReadOnly()
+		base := capabilities.ProfileMCPMetadata()
 		_, err := runConfig(t, &config.Config{
 			Mode:       config.ModeQuery,
 			Root:       rootDir,
@@ -160,7 +160,7 @@ func TestMCPBasePolicyMonotonicNarrowingE2E(t *testing.T) {
 	})
 
 	t.Run("MaxOutputBytes rejects oversized row before writing to stdout", func(t *testing.T) {
-		base := capabilities.ProfileMCPReadOnly()
+		base := capabilities.ProfileMCPMetadata()
 		base.Limits.MaxOutputBytes = 5
 		out, err := runConfig(t, &config.Config{
 			Mode:       config.ModeQuery,

@@ -78,7 +78,7 @@ func TestNewServerFailClosedStartup(t *testing.T) {
 func TestNewServerDefaultsAndToolSelection(t *testing.T) {
 	dir := t.TempDir()
 
-	t.Run("defaults to readonly profile with all tools enabled", func(t *testing.T) {
+	t.Run("defaults to metadata profile with all tools enabled", func(t *testing.T) {
 		srv, err := ndqlmcp.NewServer(ndqlmcp.ServerConfig{Root: dir})
 		require.NoError(t, err)
 

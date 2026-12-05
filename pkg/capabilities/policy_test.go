@@ -179,14 +179,14 @@ func TestProfiles(t *testing.T) {
 	assert.False(t, cli.Source.DenyAtFileSource)
 	assert.False(t, cli.Content.DenyRead)
 
-	mcpRO := capabilities.ProfileMCPReadOnly()
-	assert.True(t, mcpRO.Path.EmitRelativePaths)
-	assert.True(t, mcpRO.Content.DenyRead)
-	assert.True(t, mcpRO.Source.DenyAtFileSource)
-	assert.True(t, mcpRO.Source.DenyStdinSource)
-	assert.True(t, mcpRO.Source.DenyIndexSource)
-	assert.Greater(t, mcpRO.Limits.MaxOutputRows, 0)
-	require.NoError(t, mcpRO.Validate())
+	mcpMeta := capabilities.ProfileMCPMetadata()
+	assert.True(t, mcpMeta.Path.EmitRelativePaths)
+	assert.True(t, mcpMeta.Content.DenyRead)
+	assert.True(t, mcpMeta.Source.DenyAtFileSource)
+	assert.True(t, mcpMeta.Source.DenyStdinSource)
+	assert.True(t, mcpMeta.Source.DenyIndexSource)
+	assert.Greater(t, mcpMeta.Limits.MaxOutputRows, 0)
+	require.NoError(t, mcpMeta.Validate())
 
 	mcpSearch := capabilities.ProfileMCPSearch()
 	assert.False(t, mcpSearch.Content.DenyRead)
@@ -196,9 +196,9 @@ func TestProfiles(t *testing.T) {
 }
 
 func TestParseProfile(t *testing.T) {
-	ro, err := capabilities.ParseProfile("ReadOnly")
+	meta, err := capabilities.ParseProfile("Metadata")
 	require.NoError(t, err)
-	assert.Equal(t, capabilities.ProfileMCPReadOnly(), ro)
+	assert.Equal(t, capabilities.ProfileMCPMetadata(), meta)
 
 	search, err := capabilities.ParseProfile(" search ")
 	require.NoError(t, err)

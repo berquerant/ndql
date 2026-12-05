@@ -72,7 +72,7 @@ func (c ServerConfig) BuildCeiling() (capabilities.Policy, string, map[string]st
 	}
 	profileName := strings.TrimSpace(c.Profile)
 	if profileName == "" {
-		profileName = capabilities.ProfileNameReadOnly
+		profileName = capabilities.ProfileNameMetadata
 	}
 	ceiling, err := capabilities.ParseProfile(profileName)
 	if err != nil {

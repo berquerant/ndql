@@ -97,7 +97,7 @@ To selectively permit restricted operations, pass `--allow` (comma-separated or 
 `ndql mcp` runs a least-privilege Model Context Protocol (MCP) server over stdio. Startup flags establish an immutable maximum permission ceiling (`pkg/capabilities.Policy`) that no MCP tool call can exceed:
 
 - `--root DIR` is required and confines all traversal and reads via `os.Root`.
-- Default profile is `--profile readonly` (metadata-only; `grep` disabled). Pass `--profile search` to enable confined `grep` (2 MiB per-file default, binary skipping enabled).
+- Default profile is `--profile metadata` (metadata-only; `grep` disabled). Pass `--profile search` to enable confined `grep` (2 MiB per-file default, binary skipping enabled).
 - `--unsafe`, `--index`, and dangerous capabilities (`fs`, `env`, `exec`, `delay`) are permanently unavailable in MCP mode. Only safe opt-ins (`--allow hidden,symlinks,sensitive`), path filters (`--path-include`, `--path-exclude`), and resource ceilings (`--max-depth`, `--max-walk-entries`, `--max-rows`, `--max-output-bytes`, `--max-file-size`, `--max-fanout`, `--timeout`, `--max-concurrency`) can be configured at startup.
 - Use `--tools` to expose only the minimal subset of tools needed (`ndql_query`, `ndql_list`, `ndql_dryrun`, `ndql_explain`, `ndql_policy`).
 - `@file` and `@stdin`/`@-` source expansion are disabled, output paths are always root-relative, and error messages redact host `--root` paths.

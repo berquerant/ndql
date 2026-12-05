@@ -18,7 +18,7 @@ Least-privilege Model Context Protocol (MCP) server for `ndql`, backed by `githu
 
 ## Security Model
 
-- **Immutable Startup Ceiling**: `ServerConfig.BuildCeiling()` computes a single `capabilities.Policy` at server startup (`--root` is required; default profile is `readonly`; `fs`, `env`, `exec`, `delay`, and `all` are permanently forbidden).
+- **Immutable Startup Ceiling**: `ServerConfig.BuildCeiling()` computes a single `capabilities.Policy` at server startup (`--root` is required; default profile is `metadata`; `fs`, `env`, `exec`, `delay`, and `all` are permanently forbidden).
 - **Monotonic Narrowing**: Every tool invocation derives its effective policy via `ceiling.Narrow(req)` and passes it as `config.Config.BasePolicy`. Callers cannot supply `allow`, `unsafe`, `root`, or `index` parameters; optional filters (`path`, `path_include`, `path_exclude`) and budgets (`max_depth`, `max_rows`, `max_file_size`, `timeout`) can only tighten the ceiling.
 - **Per-Tool Least Privilege**: `ndql_list` always forces `Content.DenyRead = true`; `ndql_dryrun`, `ndql_explain`, and `ndql_policy` never touch the filesystem.
 - **Stdio & Path Hardening**: `@file`, `@stdin`/`@-`, and `--index` sources are disabled; `EmitRelativePaths` is always enabled; errors redact host `--root` paths to `<root>`.
@@ -28,7 +28,7 @@ Least-privilege Model Context Protocol (MCP) server for `ndql`, backed by `githu
 ```go
 srv, err := mcp.NewServer(mcp.ServerConfig{
 	Root:    "/path/to/workspace",
-	Profile: capabilities.ProfileNameReadOnly,
+	Profile: capabilities.ProfileNameMetadata,
 	Version: "v1.0.0",
 })
 if err != nil {
