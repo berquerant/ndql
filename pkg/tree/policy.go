@@ -11,13 +11,14 @@ import (
 // Capability is a bitmask of coarse-grained execution permissions in safe mode.
 type Capability uint8
 
+const CapNone Capability = 0
+
 const (
-	CapNone  Capability = 0
-	CapFS    Capability = 1 << iota // unrestricted filesystem walking/stat/grep, @file in queries, abspath
-	CapEnv                          // env, envor, tmpl env/envor, expr e map
-	CapExec                         // sh, lua
-	CapDelay                        // sleep
-	CapAll   = CapFS | CapEnv | CapExec | CapDelay
+	CapFS Capability = 1 << iota // unrestricted filesystem walking/stat/grep, @file in queries, abspath
+	CapEnv                       // env, envor, tmpl env/envor, expr e map
+	CapExec                      // sh, lua
+	CapDelay                     // sleep
+	CapAll = CapFS | CapEnv | CapExec | CapDelay
 )
 
 func (c Capability) String() string {
@@ -150,7 +151,8 @@ type Options struct {
 
 type Option func(*Options)
 
-// WithUnsafe controls whether all unsafe operations are permitted (equivalent to CapAll).
+// WithUnsafe controls whether all unsafe operations are permitted.
+// WithUnsafe(true) enables CapAll; WithUnsafe(false) resets the policy to strict safe mode (zero Policy).
 func WithUnsafe(unsafe bool) Option {
 	return func(o *Options) {
 		if unsafe {

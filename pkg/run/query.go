@@ -21,6 +21,10 @@ func (r *runner) query(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	policy, err := r.Policy()
+	if err != nil {
+		return err
+	}
 	it, err := r.Sources.ReadInput()
 	if err != nil {
 		return err
@@ -43,10 +47,6 @@ func (r *runner) query(ctx context.Context) error {
 		})
 	}
 
-	policy, err := r.Policy()
-	if err != nil {
-		return err
-	}
 	concurrency := int(r.Concurrency)
 	treeOpts := []tree.Option{
 		tree.WithPolicy(policy),

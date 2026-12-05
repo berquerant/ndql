@@ -214,7 +214,7 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 //
 // The following variables are predefined:
 //
-// - e: Environment variables, equivalent to [os.Environ](https://pkg.go.dev/os#Environ) (empty map in safe mode; requires `--unsafe`).
+// - e: Environment variables, equivalent to [os.Environ](https://pkg.go.dev/os#Environ) (empty map in safe mode; requires `--allow env` or `--unsafe`).
 // - n: The current node.
 //
 // For example, the following expression determines if the size attribute is less than 1000 and stores the result in the small attribute:
@@ -223,7 +223,7 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 // expr("\"small=\" + string(n.size < 1000)")
 // ```
 //
-// If `@file` is specified as expression, the contents of the file will be used (requires `--unsafe`).
+// If `@file` is specified as expression, the contents of the file will be used (requires `--allow fs` or `--unsafe`).
 func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
 	return v.newGeneratorFunction(args, FuncExpr, 1, 1, func(x ...ND) (GenTemplate, error) {
 		b, err := v.readFileOrString(x[0])
@@ -237,7 +237,7 @@ func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
 // @title lua(script: String, entrypoint: String) -> []Node
 // @path syntax.functions.lua
 // @document
-// This is one of the available generators (requires `--unsafe`).
+// This is one of the available generators (requires `--allow exec`, `--allow func:lua`, or `--unsafe`).
 // It generates nodes by executing Lua scripts.
 //
 // The entrypoint must specify a function predefined within the script
@@ -251,7 +251,7 @@ func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
 // lua("function f(n) return \"lsize=\" .. tostring(math.log(n.size, 10)) end", "f")
 // ```
 //
-// If `@file` is specified as script, the contents of the file will be used.
+// If `@file` is specified as script, the contents of the file will be used (requires `--allow fs` or `--unsafe`).
 func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 	return v.newGeneratorFunction(args, FuncLua, 2, 2, func(x ...ND) (GenTemplate, error) {
 		b, err := v.readFileOrString(x[0])
@@ -271,7 +271,7 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // @document
 // This is one of the available generators.
 // It greps the file pointed to by the path attribute using a specified pattern, then applies the captured strings to a template.
-// In safe mode (default), file reads are confined to the target `PATH` root via `os.Root`, and `grep` is disabled when no root is present (e.g., `--index` or `@stdin`; use `--unsafe` to allow).
+// In safe mode (default), file reads are confined to the target `PATH` root or `--root DIR` via `os.Root`, and `grep` is disabled when no root is present (e.g., `--index` or `@stdin` without `--root`; use `--root DIR`, `--allow fs`, or `--unsafe`).
 //
 // For example, the following expression roughly extracts Go function definitions and stores the function names in the func attribute:
 //
@@ -298,7 +298,7 @@ func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
 // @title sh(script: String) -> []Node
 // @path syntax.functions.sh
 // @document
-// This is one of the available generators (requires `--unsafe`).
+// This is one of the available generators (requires `--allow exec`, `--allow func:sh`, or `--unsafe`).
 // It generates nodes by executing bash scripts.
 //
 // Environment variables are available directly within the script.
@@ -313,7 +313,7 @@ func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
 // sh("echo head=$(head -n1 $(get path))")
 // ```
 //
-// If `@file` is specified as script, the contents of the file will be used.
+// If `@file` is specified as script, the contents of the file will be used (requires `--allow fs` or `--unsafe`).
 func (v TreeVisitor) funcCallSh(args []ExprNode) (NFunction, error) {
 	return v.newGeneratorFunction(args, FuncSh, 1, 1, func(x ...ND) (GenTemplate, error) {
 		b, err := v.readFileOrString(x[0])
@@ -331,7 +331,7 @@ func (v TreeVisitor) funcCallSh(args []ExprNode) (NFunction, error) {
 // It generates nodes using [text/template](https://pkg.go.dev/text/template).
 // The current node is passed as the data for the template.
 //
-// Additionally, the following functions are predefined (requires `--unsafe`):
+// Additionally, the following functions are predefined (requires `--allow env` or `--unsafe`):
 //
 // - env: Wrapper for [os.Getenv](https://pkg.go.dev/os#Getenv).
 // - envor: Similar to [os.Getenv](https://pkg.go.dev/os#Getenv), but allows a default value as the second argument. It returns the default value if os.Getenv returns an empty string.
@@ -342,7 +342,7 @@ func (v TreeVisitor) funcCallSh(args []ExprNode) (NFunction, error) {
 // tmpl("type={{if .is_dir}}dir{{else}}file{{end}}")
 // ```
 //
-// If `@file` is specified as template, the contents of the file will be used (requires `--unsafe`).
+// If `@file` is specified as template, the contents of the file will be used (requires `--allow fs` or `--unsafe`).
 func (v TreeVisitor) funcCallTmpl(args []ExprNode) (NFunction, error) {
 	return v.newGeneratorFunction(args, FuncTmpl, 1, 1, func(x ...ND) (GenTemplate, error) {
 		b, err := v.readFileOrString(x[0])

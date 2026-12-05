@@ -225,7 +225,8 @@ func (s *Sources) ContentCache() iox.ContentCache {
 		return s.rootCache
 	}
 	if rw, ok := s.Path.(*iox.RootPathWalker); ok {
-		return rw.ContentCache()
+		s.rootCache = rw.ContentCache()
+		return s.rootCache
 	}
 	return nil
 }

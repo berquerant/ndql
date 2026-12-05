@@ -144,6 +144,9 @@ func (w *RootReaderWalker) Walk() iter.Seq[*WalkerEntry] {
 				return
 			}
 		}
+		if err := scanner.Err(); err != nil {
+			slog.Warn("RootReaderWalker scanner error", logx.Err(err))
+		}
 	}
 }
 
@@ -223,12 +226,23 @@ func NewRootPathWalker(base string) (*RootPathWalker, error) {
 }
 
 // NewRootPathWalkerWithRoot returns a Walker that walks target inside an existing os.Root.
+// Target is resolved against the working directory and must lie within baseDir.
 // The caller retains ownership of root and is responsible for closing it.
 func NewRootPathWalkerWithRoot(root *os.Root, baseDir, target string) (*RootPathWalker, error) {
+	if target == "" {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
 	cleanBase := filepath.Clean(baseDir)
-	absBase, _ := filepath.Abs(cleanBase)
-	rel, ok := resolveRootRel(cleanBase, absBase, target)
-	if !ok {
+	absBase, err := filepath.Abs(cleanBase)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
+	absTarget, err := filepath.Abs(filepath.Clean(target))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
+	rel, err := filepath.Rel(absBase, absTarget)
+	if err != nil || !filepath.IsLocal(rel) {
 		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
 	}
 	info, err := root.Stat(rel)
@@ -293,7 +307,7 @@ func (w *RootPathWalker) walkSingleFile() iter.Seq[*WalkerEntry] {
 }
 
 func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
-	start := w.walkRoot
+	start := filepath.ToSlash(w.walkRoot)
 	if start == "" {
 		start = "."
 	}
@@ -302,8 +316,9 @@ func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
 			if err != nil {
 				return nil
 			}
+			nativeRel := filepath.FromSlash(rel)
 			if d.Type()&fs.ModeSymlink != 0 {
-				if _, statErr := w.root.Stat(rel); statErr != nil {
+				if _, statErr := w.root.Stat(nativeRel); statErr != nil {
 					return nil
 				}
 			}
@@ -311,7 +326,7 @@ func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
 			if infoErr != nil {
 				return nil
 			}
-			p := filepath.Join(w.baseDir, rel)
+			p := filepath.Join(w.baseDir, nativeRel)
 			e := &WalkerEntry{
 				Path:    p,
 				Size:    info.Size(),

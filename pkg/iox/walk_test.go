@@ -192,4 +192,19 @@ func TestRootPathWalkerWithRoot(t *testing.T) {
 	// Outside target is rejected.
 	_, err = iox.NewRootPathWalkerWithRoot(root, cleanDir, outside)
 	assert.ErrorIs(t, err, iox.ErrPathOutsideRoot)
+
+	// Relative sibling target outside relative root is rejected even if a same-named dir exists inside root.
+	t.Run("relative sibling outside relative root", func(t *testing.T) {
+		parent := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(parent, "sub", "other"), 0755))
+		require.NoError(t, os.MkdirAll(filepath.Join(parent, "other"), 0755))
+		t.Chdir(parent)
+
+		relRoot, relClean, err := iox.OpenRootDir("sub")
+		require.NoError(t, err)
+		defer func() { _ = relRoot.Close() }()
+
+		_, err = iox.NewRootPathWalkerWithRoot(relRoot, relClean, "other")
+		assert.ErrorIs(t, err, iox.ErrPathOutsideRoot)
+	})
 }
