@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/errorx"
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/parse"
@@ -21,7 +22,7 @@ var (
 	ErrParseGenResult       = errors.New("ParseGenResult")
 	ErrGenTemplate          = errors.New("GenTemplate")
 	ErrUnsafeOperation      = errors.New("UnsafeOperation")
-	ErrInvalidCapability    = errors.New("InvalidCapability")
+	ErrInvalidCapability    = capabilities.ErrInvalidCapability
 )
 
 func (TreeVisitor) newErr(err error, n parse.ASTNode, msg string, v ...any) error {

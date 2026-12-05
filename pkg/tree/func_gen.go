@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/logx"
@@ -140,6 +141,9 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 					z := node.New()
 					z.Map = y
 					r = append(r, z)
+					if err := v.checkFanoutLimit(len(r)); err != nil {
+						return nil, err
+					}
 				}
 			}
 			return r, nil
@@ -166,6 +170,9 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 			if err != nil {
 				return nil, fmt.Errorf("%w: generator function failed to generate", err)
 			}
+			if err := v.checkFanoutLimit(len(rv)); err != nil {
+				return nil, err
+			}
 			r := make([]*N, len(rv))
 			for i, d := range rv {
 				y := x.Clone()
@@ -177,6 +184,13 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 			return r, nil
 		}), nil
 	}
+}
+
+func (v TreeVisitor) checkFanoutLimit(count int) error {
+	if limit := v.opts.Policy.Limits.MaxFanoutPerRow; limit > 0 && count > limit {
+		return fmt.Errorf("%w: fanout %d exceeds max_fanout_per_row %d", capabilities.ErrLimitExceeded, count, limit)
+	}
+	return nil
 }
 
 // @file: read the file, otherwise use the string as it is.
@@ -279,6 +293,9 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // grep("func (?P<name>[^(]+)", "func=$name")
 // ```
 func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
+	if v.opts.Policy.Content.DenyRead {
+		return nil, fmt.Errorf("%w: grep is disabled by content policy", ErrUnsafeOperation)
+	}
 	if !v.opts.Policy.AllowFS() && v.opts.ContentCache == nil {
 		return nil, fmt.Errorf("%w: grep requires --root DIR, --allow fs, or --unsafe", ErrUnsafeOperation)
 	}
