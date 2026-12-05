@@ -27,15 +27,15 @@ import (
 // ### envor
 // os.Getenv with default value, like 'envor "KEY" "default_value"'.
 type StringGenTemplate struct {
-	text   string
-	unsafe bool
+	text     string
+	allowEnv bool
 }
 
 func NewStringGenTemplate(text string, opts ...Option) *StringGenTemplate {
 	o := newOptions(opts...)
 	return &StringGenTemplate{
-		text:   text,
-		unsafe: o.Unsafe,
+		text:     text,
+		allowEnv: o.Policy.AllowEnv(),
 	}
 }
 
@@ -50,7 +50,7 @@ var _ GenTemplate = &StringGenTemplate{}
 
 func (g StringGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 	cache := safeStringGenTemplateCache
-	if g.unsafe {
+	if g.allowEnv {
 		cache = stringGenTemplateCache
 	}
 	t, err := cache.Get(g.text)

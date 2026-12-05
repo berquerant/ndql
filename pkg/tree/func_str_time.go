@@ -185,7 +185,7 @@ func (v TreeVisitor) funcCallNewTime(args []ExprNode) (NFunction, error) {
 // @title sleep(second: Int | Float | Duration) -> Int
 // @path syntax.functions.sleep
 // @document
-// Pause execution for the specified duration (requires `--unsafe`).
+// Pause execution for the specified duration (requires `--allow delay`, `--allow func:sleep`, or `--unsafe`).
 func (v TreeVisitor) funcCallSleep(args []ExprNode) (NFunction, error) {
 	return v.newUnaryArgUnaryRetFunction(args, FuncSleep, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.Sleep() }))
 }
@@ -224,7 +224,7 @@ func (v TreeVisitor) funcCallExtension(args []ExprNode) (NFunction, error) {
 // @title abspath(path: String) -> String
 // @path syntax.functions.abspath
 // @document
-// [filepath.Abs](https://pkg.go.dev/path/filepath#Abs) (requires `--unsafe`).
+// [filepath.Abs](https://pkg.go.dev/path/filepath#Abs) (requires `--allow fs`, `--allow func:abspath`, or `--unsafe`).
 func (v TreeVisitor) funcCallAbsPath(args []ExprNode) (NFunction, error) {
 	return v.newUnaryArgUnaryRetFunction(args, FuncAbsPath, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.AbsPath() }))
 }
@@ -260,7 +260,7 @@ func (v TreeVisitor) funcCallInverse(args []ExprNode) (NFunction, error) {
 // @title envor(name: String, default: String) -> String
 // @path syntax.functions.envor
 // @document
-// [os.Getenv](https://pkg.go.dev/os#Getenv), returns default if empty (requires `--unsafe`).
+// [os.Getenv](https://pkg.go.dev/os#Getenv), returns default if empty (requires `--allow env`, `--allow func:envor`, or `--unsafe`).
 func (v TreeVisitor) funcCallEnvOr(args []ExprNode) (NFunction, error) {
 	return v.newVariadicArgUnaryRetFunction(args, FuncEnvOr, 2, 2,
 		AsVariadicArgUnaryRetNodeDataFunction(func(x ...*OP) (*OP, error) {
@@ -272,7 +272,7 @@ func (v TreeVisitor) funcCallEnvOr(args []ExprNode) (NFunction, error) {
 // @title env(name: String) -> String
 // @path syntax.functions.env
 // @document
-// [os.Getenv](https://pkg.go.dev/os#Getenv) (requires `--unsafe`).
+// [os.Getenv](https://pkg.go.dev/os#Getenv) (requires `--allow env`, `--allow func:env`, or `--unsafe`).
 func (v TreeVisitor) funcCallEnv(args []ExprNode) (NFunction, error) {
 	return v.newUnaryArgUnaryRetFunction(args, FuncEnv, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.Env() }))
 }

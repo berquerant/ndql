@@ -2,6 +2,7 @@ package iox
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"io/fs"
 	"iter"
@@ -107,12 +108,83 @@ func (w PathWalker) Walk() iter.Seq[*WalkerEntry] {
 	}
 }
 
+// RootReaderWalker walks paths from an io.Reader confined within an os.Root.
+// Paths outside the root or symlinks escaping the root are skipped.
+type RootReaderWalker struct {
+	r          io.Reader
+	root       *os.Root
+	baseDir    string
+	absBaseDir string
+}
+
+// NewRootReaderWalker returns a Walker that resolves and stats paths from r within root.
+func NewRootReaderWalker(r io.Reader, root *os.Root, baseDir string) *RootReaderWalker {
+	cleanBase := filepath.Clean(baseDir)
+	absBase, _ := filepath.Abs(cleanBase)
+	return &RootReaderWalker{
+		r:          r,
+		root:       root,
+		baseDir:    cleanBase,
+		absBaseDir: absBase,
+	}
+}
+
+var _ Walker = &RootReaderWalker{}
+
+func (w *RootReaderWalker) Walk() iter.Seq[*WalkerEntry] {
+	scanner := bufio.NewScanner(w.r)
+	return func(yield func(*WalkerEntry) bool) {
+		for scanner.Scan() {
+			e, ok := w.resolveEntry(scanner.Text())
+			if !ok {
+				continue
+			}
+			logx.Trace("RootReaderWalker", slog.String("path", e.Path))
+			if !yield(e) {
+				return
+			}
+		}
+		if err := scanner.Err(); err != nil {
+			slog.Warn("RootReaderWalker scanner error", logx.Err(err))
+		}
+	}
+}
+
+func (w *RootReaderWalker) resolveEntry(rawPath string) (*WalkerEntry, bool) {
+	rel, ok := resolveRootRel(w.baseDir, w.absBaseDir, rawPath)
+	if !ok {
+		slog.Warn("RootReaderWalker skipped path outside root", slog.String("path", rawPath))
+		return nil, false
+	}
+	info, err := w.root.Lstat(rel)
+	if err != nil {
+		slog.Warn("RootReaderWalker failed to lstat", slog.String("path", rawPath), logx.Err(err))
+		return nil, false
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		info, err = w.root.Stat(rel)
+		if err != nil {
+			slog.Warn("RootReaderWalker skipped escaping symlink", slog.String("path", rawPath), logx.Err(err))
+			return nil, false
+		}
+	}
+	return &WalkerEntry{
+		Path:    filepath.Join(w.baseDir, rel),
+		Size:    info.Size(),
+		Mode:    info.Mode(),
+		ModTime: info.ModTime(),
+		IsDir:   info.IsDir(),
+	}, true
+}
+
 // RootPathWalker walks a directory tree or single file confined within an os.Root.
 // Symlinks pointing outside the root are skipped.
 type RootPathWalker struct {
 	root       *os.Root
 	baseDir    string
+	walkRoot   string
 	singleFile string
+	ownsRoot   bool
 }
 
 // NewRootPathWalker returns a Walker confined within an os.Root rooted at base
@@ -129,8 +201,10 @@ func NewRootPathWalker(base string) (*RootPathWalker, error) {
 			return nil, err
 		}
 		return &RootPathWalker{
-			root:    root,
-			baseDir: cleanBase,
+			root:     root,
+			baseDir:  cleanBase,
+			walkRoot: ".",
+			ownsRoot: true,
 		}, nil
 	}
 	parentDir := filepath.Dir(cleanBase)
@@ -147,6 +221,47 @@ func NewRootPathWalker(base string) (*RootPathWalker, error) {
 		root:       root,
 		baseDir:    parentDir,
 		singleFile: fileName,
+		ownsRoot:   true,
+	}, nil
+}
+
+// NewRootPathWalkerWithRoot returns a Walker that walks target inside an existing os.Root.
+// Target is resolved against the working directory and must lie within baseDir.
+// The caller retains ownership of root and is responsible for closing it.
+func NewRootPathWalkerWithRoot(root *os.Root, baseDir, target string) (*RootPathWalker, error) {
+	if target == "" {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
+	cleanBase := filepath.Clean(baseDir)
+	absBase, err := filepath.Abs(cleanBase)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
+	absTarget, err := filepath.Abs(filepath.Clean(target))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
+	rel, err := filepath.Rel(absBase, absTarget)
+	if err != nil || !filepath.IsLocal(rel) {
+		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, target)
+	}
+	info, err := root.Stat(rel)
+	if err != nil {
+		return nil, err
+	}
+	if info.IsDir() {
+		return &RootPathWalker{
+			root:     root,
+			baseDir:  cleanBase,
+			walkRoot: rel,
+			ownsRoot: false,
+		}, nil
+	}
+	return &RootPathWalker{
+		root:       root,
+		baseDir:    cleanBase,
+		singleFile: rel,
+		ownsRoot:   false,
 	}, nil
 }
 
@@ -156,7 +271,7 @@ func (w *RootPathWalker) Root() *os.Root     { return w.root }
 func (w *RootPathWalker) BaseDir() string    { return w.baseDir }
 func (w *RootPathWalker) SingleFile() string { return w.singleFile }
 func (w *RootPathWalker) Close() error {
-	if w.root != nil {
+	if w.ownsRoot && w.root != nil {
 		return w.root.Close()
 	}
 	return nil
@@ -192,13 +307,18 @@ func (w *RootPathWalker) walkSingleFile() iter.Seq[*WalkerEntry] {
 }
 
 func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
+	start := filepath.ToSlash(w.walkRoot)
+	if start == "" {
+		start = "."
+	}
 	return func(yield func(*WalkerEntry) bool) {
-		_ = fs.WalkDir(w.root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		_ = fs.WalkDir(w.root.FS(), start, func(rel string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
+			nativeRel := filepath.FromSlash(rel)
 			if d.Type()&fs.ModeSymlink != 0 {
-				if _, statErr := w.root.Stat(rel); statErr != nil {
+				if _, statErr := w.root.Stat(nativeRel); statErr != nil {
 					return nil
 				}
 			}
@@ -206,7 +326,7 @@ func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
 			if infoErr != nil {
 				return nil
 			}
-			p := filepath.Join(w.baseDir, rel)
+			p := filepath.Join(w.baseDir, nativeRel)
 			e := &WalkerEntry{
 				Path:    p,
 				Size:    info.Size(),

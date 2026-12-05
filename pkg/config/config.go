@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/berquerant/ndql/pkg/logx"
+	"github.com/berquerant/ndql/pkg/tree"
 )
 
 type Config struct {
@@ -15,9 +16,11 @@ type Config struct {
 	Quiet       bool `name:"quiet" short:"q" usage:"quiet logs except errors"`
 	Concurrency uint `name:"concurrency" short:"c" usage:"maximum number of goroutines to process query, 0 means 1"`
 
-	Index     string `name:"index" short:"i" usage:"index source; exclusive with paths"`
-	RawOutput bool   `name:"raw" usage:"enable raw output"`
-	Unsafe    bool   `name:"unsafe" usage:"disable safe mode restrictions (allow sh, lua, env, envor, abspath, sleep, @file in queries, and unrestricted filesystem access)"`
+	Index     string   `name:"index" short:"i" usage:"index source; exclusive with paths"`
+	Root      string   `name:"root" usage:"confine filesystem walking, stat, and grep to the specified directory"`
+	RawOutput bool     `name:"raw" usage:"enable raw output"`
+	Allow     []string `name:"allow" usage:"allow capabilities in safe mode (fs, env, exec, delay, all, or func:<name>)"`
+	Unsafe    bool     `name:"unsafe" usage:"disable safe mode restrictions (equivalent to --allow all)"`
 
 	Mode  Mode     `name:"-"`
 	Query string   `name:"-"`
@@ -34,6 +37,18 @@ func (c *Config) Close() error {
 		return x.Close()
 	}
 	return nil
+}
+
+// Policy parses --allow and --unsafe into a tree.Policy.
+func (c Config) Policy() (tree.Policy, error) {
+	p, err := tree.ParsePolicy(c.Allow)
+	if err != nil {
+		return tree.Policy{}, err
+	}
+	if c.Unsafe {
+		p.Caps |= tree.CapAll
+	}
+	return p, nil
 }
 
 func (c Config) SetupLogger() {

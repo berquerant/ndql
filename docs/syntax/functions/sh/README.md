@@ -1,6 +1,6 @@
 # sh(script: String) -> []Node
 
-This is one of the available generators (requires `--unsafe`).
+This is one of the available generators (requires `--allow exec`, `--allow func:sh`, or `--unsafe`).
 It generates nodes by executing bash scripts.
 
 Environment variables are available directly within the script.
@@ -15,4 +15,4 @@ For example, the following expression retrieves the first line of the file point
 sh("echo head=$(head -n1 $(get path))")
 ```
 
-If `@file` is specified as script, the contents of the file will be used.
+If `@file` is specified as script, the contents of the file will be used (requires `--allow fs` or `--unsafe`).

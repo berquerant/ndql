@@ -25,7 +25,7 @@ List all file paths under the dir:
 
     ndql query 'select path where not is_dir' dir
 
-Add a "count" column for the number of times 'keyword' appears in the file (requires --unsafe):
+Add a "count" column for the number of times 'keyword' appears in the file (requires --allow exec or --unsafe):
 
     ndql query --unsafe 'select sh("echo count=$(grep -c keyword $(get path))") where not is_dir' dir
 
@@ -33,15 +33,15 @@ Roughly list the Go func in the file except tests:
 
     ndql query 'select path, func from (select grep("func (?P<name>[^(]+)", "func=$name") where not is_dir and path not like "%%_test.go")' dir
 
-Add the line number where each func is defined as 'line' (requires --unsafe):
+Add the line number where each func is defined as 'line' (requires --allow exec or --unsafe):
 
     ndql query 'select path, func from (select grep("func (?P<name>[^(]+)", "func=$name") where not is_dir and path not like "%%_test.go")' dir | ndql query --unsafe 'select sh("echo line=$(grep -n \"func $(get func)\" $(get path) | cut -d: -f1)")' -i@-
 
-Roughly lists the names and values of variables exported in bash format. The search is restricted only to files tracked by git (requires --unsafe for @- with grep):
+Roughly lists the names and values of variables exported in bash format. The search is restricted only to files tracked by git (confined to "." via --root):
 
-    git ls-files | ndql query --unsafe 'select grep("export (?P<name>[^=]+)=(?P<value>.+)", "name=$name,value=$value") where not is_dir' @-
+    git ls-files | ndql query --root . 'select grep("export (?P<name>[^=]+)=(?P<value>.+)", "name=$name,value=$value") where not is_dir' @-
 
-Extracts metadata from mp3 and m4a files using ffprobe (requires --unsafe):
+Extracts metadata from mp3 and m4a files using ffprobe (requires --allow exec or --unsafe):
 
     ndql query --unsafe 'select sh("ffprobe -v error -hide_banner -show_entries format -of json=c=1 \"$(get path)\" | jq .format.tags -c") where not is_dir and extension(path) in (".mp3", ".m4a")' dir
 `, config.DescribeSourceUsage()),

@@ -98,3 +98,113 @@ func TestRootPathWalkerRejectsEscapingSingleFileSymlink(t *testing.T) {
 	_, err := iox.NewRootPathWalker(link)
 	assert.Error(t, err)
 }
+
+func TestOpenRootDir(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "file.txt")
+	require.NoError(t, os.WriteFile(f, []byte("x"), 0644))
+
+	root, clean, err := iox.OpenRootDir(dir)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Clean(dir), clean)
+	require.NoError(t, root.Close())
+
+	_, _, err = iox.OpenRootDir(f)
+	assert.ErrorIs(t, err, iox.ErrInvalidRoot)
+
+	_, _, err = iox.OpenRootDir("")
+	assert.ErrorIs(t, err, iox.ErrInvalidRoot)
+}
+
+func TestRootReaderWalker(t *testing.T) {
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.txt")
+	require.NoError(t, os.WriteFile(secret, []byte("topsecret"), 0644))
+
+	rootDir := t.TempDir()
+	subDir := filepath.Join(rootDir, "sub")
+	require.NoError(t, os.MkdirAll(subDir, 0755))
+	insideA := filepath.Join(rootDir, "a.txt")
+	insideB := filepath.Join(subDir, "b.txt")
+	require.NoError(t, os.WriteFile(insideA, []byte("hello"), 0644))
+	require.NoError(t, os.WriteFile(insideB, []byte("world!"), 0644))
+	require.NoError(t, os.Symlink("a.txt", filepath.Join(rootDir, "good_link.txt")))
+	require.NoError(t, os.Symlink(secret, filepath.Join(rootDir, "escape_link.txt")))
+
+	root, cleanDir, err := iox.OpenRootDir(rootDir)
+	require.NoError(t, err)
+	defer func() { _ = root.Close() }()
+
+	input := strings.Join([]string{
+		"a.txt",
+		insideB,
+		"good_link.txt",
+		"escape_link.txt",
+		"../" + filepath.Base(outside) + "/secret.txt",
+		secret,
+		"",
+	}, "\n") + "\n"
+
+	w := iox.NewRootReaderWalker(strings.NewReader(input), root, cleanDir)
+	var entries []*iox.WalkerEntry
+	for e := range w.Walk() {
+		entries = append(entries, e)
+	}
+
+	require.Len(t, entries, 3)
+	assert.Equal(t, insideA, entries[0].Path)
+	assert.Equal(t, int64(5), entries[0].Size)
+	assert.False(t, entries[0].IsDir)
+
+	assert.Equal(t, insideB, entries[1].Path)
+	assert.Equal(t, int64(6), entries[1].Size)
+
+	assert.Equal(t, filepath.Join(rootDir, "good_link.txt"), entries[2].Path)
+	assert.Equal(t, int64(5), entries[2].Size)
+}
+
+func TestRootPathWalkerWithRoot(t *testing.T) {
+	outside := t.TempDir()
+	rootDir := t.TempDir()
+	subDir := filepath.Join(rootDir, "sub")
+	require.NoError(t, os.MkdirAll(subDir, 0755))
+	inside := filepath.Join(subDir, "f.txt")
+	require.NoError(t, os.WriteFile(inside, []byte("ok"), 0644))
+
+	root, cleanDir, err := iox.OpenRootDir(rootDir)
+	require.NoError(t, err)
+	defer func() { _ = root.Close() }()
+
+	w, err := iox.NewRootPathWalkerWithRoot(root, cleanDir, subDir)
+	require.NoError(t, err)
+	var paths []string
+	for e := range w.Walk() {
+		paths = append(paths, e.Path)
+	}
+	assert.Contains(t, paths, inside)
+	assert.NotContains(t, paths, rootDir)
+
+	// Closing walker must not close caller-owned root.
+	require.NoError(t, w.Close())
+	_, err = root.Stat("sub/f.txt")
+	assert.NoError(t, err)
+
+	// Outside target is rejected.
+	_, err = iox.NewRootPathWalkerWithRoot(root, cleanDir, outside)
+	assert.ErrorIs(t, err, iox.ErrPathOutsideRoot)
+
+	// Relative sibling target outside relative root is rejected even if a same-named dir exists inside root.
+	t.Run("relative sibling outside relative root", func(t *testing.T) {
+		parent := t.TempDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(parent, "sub", "other"), 0755))
+		require.NoError(t, os.MkdirAll(filepath.Join(parent, "other"), 0755))
+		t.Chdir(parent)
+
+		relRoot, relClean, err := iox.OpenRootDir("sub")
+		require.NoError(t, err)
+		defer func() { _ = relRoot.Close() }()
+
+		_, err = iox.NewRootPathWalkerWithRoot(relRoot, relClean, "other")
+		assert.ErrorIs(t, err, iox.ErrPathOutsideRoot)
+	})
+}

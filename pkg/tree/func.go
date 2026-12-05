@@ -2,6 +2,7 @@ package tree
 
 import (
 	"fmt"
+	"strings"
 
 	. "github.com/berquerant/ndql/pkg/parse"
 )
@@ -288,13 +289,19 @@ func init() {
 	}
 }
 
-var unsafeFuncs = map[string]bool{
-	FuncSh:      true,
-	FuncLua:     true,
-	FuncEnv:     true,
-	FuncEnvOr:   true,
-	FuncAbsPath: true,
-	FuncSleep:   true,
+var funcRequiredCaps = map[string]Capability{
+	FuncSh:      CapExec,
+	FuncLua:     CapExec,
+	FuncEnv:     CapEnv,
+	FuncEnvOr:   CapEnv,
+	FuncAbsPath: CapFS,
+	FuncSleep:   CapDelay,
+}
+
+// IsKnownFunc reports whether name is a registered built-in SQL function.
+func IsKnownFunc(name string) bool {
+	_, ok := funcCallHandlers[strings.ToLower(name)]
+	return ok
 }
 
 func (v TreeVisitor) visitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
@@ -303,8 +310,9 @@ func (v TreeVisitor) visitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
 	if !ok {
 		return nil, ErrNotImplemented
 	}
-	if !v.opts.Unsafe && unsafeFuncs[name] {
-		return nil, fmt.Errorf("%w: %s is disabled in safe mode (use --unsafe to allow)", ErrUnsafeOperation, name)
+	if !v.opts.Policy.AllowFunc(name) {
+		req := funcRequiredCaps[name]
+		return nil, fmt.Errorf("%w: %s is disabled in safe mode (use --allow %s, --allow func:%s, or --unsafe)", ErrUnsafeOperation, name, req.String(), name)
 	}
 	return handler(v, n.Args)
 }

@@ -53,6 +53,7 @@ func (c *FileContentCache) Get(filename string) ([]byte, error) {
 type RootFileContentCache struct {
 	root       *os.Root
 	baseDir    string
+	absBaseDir string
 	singleFile string
 	c          *cache.LRU[string, []byte]
 }
@@ -61,9 +62,11 @@ var _ ContentCache = &RootFileContentCache{}
 
 func NewRootFileContentCache(root *os.Root, baseDir, singleFile string) *RootFileContentCache {
 	cleanBase := filepath.Clean(baseDir)
+	absBase, _ := filepath.Abs(cleanBase)
 	rc := &RootFileContentCache{
 		root:       root,
 		baseDir:    cleanBase,
+		absBaseDir: absBase,
 		singleFile: singleFile,
 	}
 	rc.c = util.Must(cache.NewLRU(contentCacheSize, func(rel string) ([]byte, error) {
@@ -79,11 +82,8 @@ func NewRootFileContentCache(root *os.Root, baseDir, singleFile string) *RootFil
 }
 
 func (c *RootFileContentCache) Get(filename string) ([]byte, error) {
-	if filename == "" {
-		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, filename)
-	}
-	rel, err := filepath.Rel(c.baseDir, filepath.Clean(filename))
-	if err != nil || !filepath.IsLocal(rel) || rel == "." {
+	rel, ok := resolveRootRel(c.baseDir, c.absBaseDir, filename)
+	if !ok || rel == "." {
 		return nil, fmt.Errorf("%w: %s", ErrPathOutsideRoot, filename)
 	}
 	if c.singleFile != "" && rel != c.singleFile {

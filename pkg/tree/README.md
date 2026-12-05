@@ -8,14 +8,14 @@ Core query execution engine that compiles `pkg/parse` SQL ASTs into composable `
 |---|---|
 | `doc.go` | Package comment for `go doc`. |
 | `tree.go` | Public entry points `AsIter` (sequential `iter.Seq[*N]`) and `AsChan` (worker-pool concurrent execution with `errgroup`), accepting `...Option`. |
-| `policy.go` | `Options`, `Option`, `WithUnsafe`, and `WithContentCache` controlling safe mode (enabled by default). |
+| `policy.go` | `Capability` (`CapFS`, `CapEnv`, `CapExec`, `CapDelay`, `CapAll`), `Policy`, `ParsePolicy`, `Options`, `Option`, `WithPolicy`, `WithCapabilities`, `WithUnsafe`, and `WithContentCache` controlling safe mode (enabled by default). |
 | `visitor.go` | `TreeVisitor` (`NewTreeVisitor`, `Visit`, `VisitSelectStmt`, `VisitFieldList`) compiling AST nodes into `NFunction` (`iterx.Function[*node.Node]`). |
 | `from.go`, `where.go` | `FROM` subquery evaluation (`VisitFromClause`) and `WHERE` predicate filtering (`VisitWhere`, returning `ErrIgnore` for non-matching rows). |
 | `expr.go`, `binary_operation_expr.go`, `unary_operation_expr.go`, `pattern_expr.go`, `case.go`, `value.go` | Expression evaluators for literals, column lookups, unary/binary operators, `IS NULL`/`IS TRUE`/`IS FALSE`, `BETWEEN`, `IN`, `LIKE`, `REGEXP`, `CASE`, and `ValueContainer` transport. |
 | `func.go`, `func_gen.go`, `func_math.go`, `func_str_time.go` | Built-in SQL function dispatch table (enforcing safe-mode restrictions), generator functions (`grep`, `tmpl`, `sh`, `lua`, `expr`), math functions, string/time/path/env functions, and `gendoc` doc comments. |
 | `template.go`, `template_regexp.go`, `template_string.go`, `template_shell.go`, `template_lua.go`, `template_expr.go`, `parse.go` | `GenTemplate` interface, 5 generator backends (`RegexpGenTemplate`, `StringGenTemplate`, `ShellGenTemplate`, `LuaGenTemplate`, `ExprGenTemplate`), `GenerateAndParse`, and `ParseGenResult` (JSON object/array and `key=value,...` equal-pair parsing). |
 | `node.go` | Type aliases (`N`, `ND`, `OP`, `NFunction`, `NIter`, etc.), `Key` (`table.column` / bare column), and `MapNodeDataFunction`. |
-| `error.go` | Sentinel errors (`ErrIgnore`, `ErrNotImplemented`, `ErrInvalidTree`, `ErrUnsafeOperation`, etc.), `ValidateOnlyVariadicOrAllUnaryRet`, and AST-annotated error formatting helpers on `TreeVisitor`. |
+| `error.go` | Sentinel errors (`ErrIgnore`, `ErrNotImplemented`, `ErrInvalidTree`, `ErrUnsafeOperation`, `ErrInvalidCapability`, etc.), `ValidateOnlyVariadicOrAllUnaryRet`, and AST-annotated error formatting helpers on `TreeVisitor`. |
 
 ## Execution Model
 
