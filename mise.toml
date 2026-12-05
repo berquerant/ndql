@@ -46,9 +46,21 @@ run = "lizard -w -C 15 -L 100 -s cyclomatic_complexity -x '*_generated.go'"
 description = "Check that non-generated Go files do not exceed 400 lines"
 run = "./hack/check-max-lines.sh 400"
 
+[tasks.check-docs]
+description = "Check that generated docs are up to date"
+run = """
+set -eu
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+go run ./cmd/gendoc gen json > "$tmpdir/docs.json"
+diff -u cmd/ndql/docs.json "$tmpdir/docs.json"
+go run ./cmd/gendoc gen files --root "$tmpdir/docs"
+diff -ru docs "$tmpdir/docs"
+"""
+
 [tasks.lint]
 description = "Run all linters"
-depends = ["check-licenses", "vet", "golangci-lint", "lizard", "check-max-lines"]
+depends = ["check-licenses", "vet", "golangci-lint", "lizard", "check-max-lines", "check-docs"]
 
 [tasks.NOTICE]
 description = "Regenerate NOTICE"
