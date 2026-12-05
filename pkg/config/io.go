@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/berquerant/ndql/pkg/logx"
 	"github.com/berquerant/ndql/pkg/node"
@@ -50,10 +51,17 @@ type Sources struct {
 }
 
 func NewSource(v string) (iox.Source, error) {
+	return NewSourceWithPolicy(v, capabilities.Policy{})
+}
+
+func NewSourceWithPolicy(v string, policy capabilities.Policy) (iox.Source, error) {
 	switch {
 	case isStdinName(v):
 		return iox.NewStdinSource(), nil
 	case strings.HasPrefix(v, "@") && len(v) > 1:
+		if policy.Source.DenyAtFileSource {
+			return nil, fmt.Errorf("%w: @file source is disabled by policy", capabilities.ErrCapabilityDenied)
+		}
 		filename := v[1:]
 		return iox.NewFileSource(filename)
 	default:
@@ -62,7 +70,11 @@ func NewSource(v string) (iox.Source, error) {
 }
 
 func NewSourceOrRaw(v string) (iox.Source, error) {
-	s, err := NewSource(v)
+	return NewSourceOrRawWithPolicy(v, capabilities.Policy{})
+}
+
+func NewSourceOrRawWithPolicy(v string, policy capabilities.Policy) (iox.Source, error) {
+	s, err := NewSourceWithPolicy(v, policy)
 	if errors.Is(err, ErrInvalidSource) {
 		return iox.NewStringSource(v), nil
 	}
@@ -70,8 +82,12 @@ func NewSourceOrRaw(v string) (iox.Source, error) {
 }
 
 func NewQuerySource(v string) (iox.Source, error) {
+	return NewQuerySourceWithPolicy(v, capabilities.Policy{})
+}
+
+func NewQuerySourceWithPolicy(v string, policy capabilities.Policy) (iox.Source, error) {
 	slog.Debug("Use query", slog.String("source", v))
-	r, err := NewSourceOrRaw(v)
+	r, err := NewSourceOrRawWithPolicy(v, policy)
 	if err != nil {
 		return nil, errors.Join(ErrInvalidQuery, err)
 	}
@@ -79,16 +95,24 @@ func NewQuerySource(v string) (iox.Source, error) {
 }
 
 func NewPathSource(v string, unsafe bool) (iox.Walker, iox.Source, error) {
+	var p capabilities.Policy
+	if unsafe {
+		p.Caps = capabilities.CapAll
+	}
+	return NewPathSourceWithPolicy(v, p)
+}
+
+func NewPathSourceWithPolicy(v string, policy capabilities.Policy) (iox.Walker, iox.Source, error) {
 	logger := slog.With(slog.String("source", v))
 	logger.Debug("Use path")
-	r, err := NewSource(v)
+	r, err := NewSourceWithPolicy(v, policy)
 	switch {
 	case errors.Is(err, ErrInvalidSource):
 		logger.Debug("Use path as raw")
-		if unsafe {
-			return iox.NewPathWalker(v), nil, nil
+		if policy.AllowFS() {
+			return iox.NewPathWalker(v, iox.WithPolicy(policy)), nil, nil
 		}
-		w, err := iox.NewRootPathWalker(v)
+		w, err := iox.NewRootPathWalker(v, iox.WithPolicy(policy))
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: invalid path source", err)
 		}
@@ -96,26 +120,32 @@ func NewPathSource(v string, unsafe bool) (iox.Walker, iox.Source, error) {
 	case err != nil:
 		return nil, nil, fmt.Errorf("%w: invalid path source", err)
 	default:
-		if unsafe {
-			return iox.NewReaderWalker(r.AsReadCloser()), r, nil
+		if policy.AllowFS() {
+			return iox.NewReaderWalker(r.AsReadCloser(), iox.WithPolicy(policy)), r, nil
 		}
-		return iox.NewSafeReaderWalker(r.AsReadCloser()), r, nil
+		return iox.NewSafeReaderWalker(r.AsReadCloser(), iox.WithPolicy(policy)), r, nil
 	}
 }
 
 // NewRootedPathSource opens rootDir as an os.Root and confines either a literal PATH
 // or a path-list source (@stdin/@-/@FILE) within that root.
 func NewRootedPathSource(v, rootDir string) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
+	return NewRootedPathSourceWithPolicy(v, rootDir, capabilities.Policy{})
+}
+
+// NewRootedPathSourceWithPolicy opens rootDir as an os.Root and confines either a literal PATH
+// or a path-list source (@stdin/@-/@FILE) within that root under policy.
+func NewRootedPathSourceWithPolicy(v, rootDir string, policy capabilities.Policy) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
 	slog.Debug("Use rooted path", slog.String("source", v), slog.String("root", rootDir))
 	root, cleanDir, err := iox.OpenRootDir(rootDir)
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("%w: invalid root", err)
 	}
-	cache := iox.NewRootFileContentCache(root, cleanDir, "")
-	r, err := NewSource(v)
+	cache := iox.NewRootFileContentCache(root, cleanDir, "", iox.WithPolicy(policy))
+	r, err := NewSourceWithPolicy(v, policy)
 	switch {
 	case errors.Is(err, ErrInvalidSource):
-		w, err := iox.NewRootPathWalkerWithRoot(root, cleanDir, v)
+		w, err := iox.NewRootPathWalkerWithRoot(root, cleanDir, v, iox.WithPolicy(policy))
 		if err != nil {
 			_ = root.Close()
 			return nil, nil, nil, nil, fmt.Errorf("%w: invalid path source", err)
@@ -125,7 +155,7 @@ func NewRootedPathSource(v, rootDir string) (iox.Walker, iox.Source, *os.Root, i
 		_ = root.Close()
 		return nil, nil, nil, nil, fmt.Errorf("%w: invalid path source", err)
 	default:
-		return iox.NewRootReaderWalker(r.AsReadCloser(), root, cleanDir), r, root, cache, nil
+		return iox.NewRootReaderWalker(r.AsReadCloser(), root, cleanDir, iox.WithPolicy(policy)), r, root, cache, nil
 	}
 }
 
@@ -201,12 +231,16 @@ func (c *Config) fixNodeKeys(n *node.Node) *node.Node {
 }
 
 func (c *Config) WriteNode(n *node.Node) {
+	_, _ = c.WriteNodeBytes(n)
+}
+
+func (c *Config) WriteNodeBytes(n *node.Node) (int, error) {
 	b, err := json.Marshal(c.fixNodeKeys(n))
 	if err != nil {
 		logx.Error(err, "Failed to marshal output")
-		return
+		return 0, err
 	}
-	_, _ = fmt.Fprintf(c.Stdout, "%s\n", b)
+	return fmt.Fprintf(c.Stdout, "%s\n", b)
 }
 
 func (s *Sources) ReadInput() (iter.Seq[*node.Node], error) {

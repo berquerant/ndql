@@ -75,8 +75,7 @@ func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC cha
 						select {
 						case <-eCtx.Done():
 							return eCtx.Err()
-						default:
-							recvC <- r
+						case recvC <- r:
 						}
 					}
 				}

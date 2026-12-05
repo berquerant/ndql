@@ -26,7 +26,7 @@ func Main(ctx context.Context, c *config.Config) error {
 	case config.ModeDryrun:
 		return r.dryrun()
 	case config.ModeList:
-		return r.list()
+		return r.list(ctx)
 	}
 	return r.dryrun()
 }

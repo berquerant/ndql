@@ -25,6 +25,12 @@ func (r *runner) query(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if policy.Limits.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, policy.Limits.Timeout)
+		defer cancel()
+	}
+
 	it, err := r.Sources.ReadInput()
 	if err != nil {
 		return err
@@ -35,19 +41,25 @@ func (r *runner) query(ctx context.Context) error {
 	var (
 		eg, eCtx = errgroup.WithContext(ctx)
 		recvCs   = make([]chan *tree.N, len(p.Nodes))
+		budget   = newOutputBudget(policy.Limits)
 	)
 	for i := range p.Nodes {
 		recvC := make(chan *tree.N, 100)
 		recvCs[i] = recvC
 		eg.Go(func() error {
 			for n := range recvC {
-				r.WriteNode(n)
+				if err := budget.write(r.WriteNodeBytes, n); err != nil {
+					return err
+				}
 			}
 			return nil
 		})
 	}
 
 	concurrency := int(r.Concurrency)
+	if maxC := policy.Limits.MaxConcurrency; maxC > 0 && (concurrency == 0 || concurrency > maxC) {
+		concurrency = maxC
+	}
 	treeOpts := []tree.Option{
 		tree.WithPolicy(policy),
 		tree.WithContentCache(r.Sources.ContentCache()),
