@@ -1,6 +1,6 @@
 [tools]
-go = "1.26.6"
-golangci-lint = "2.13.2"
+go = "1.27.4"
+golangci-lint = "2.15.0"
 "go:github.com/google/go-licenses/v2" = "2.0.1"
 "go:golang.org/x/tools/cmd/stringer" = "v0.49.0"
 "pipx:lizard" = "1.26.1"
