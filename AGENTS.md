@@ -130,9 +130,10 @@ go test -race -cover ./...
 ### Lint
 
 ```sh
-mise run lint          # check-licenses + vet + golangci-lint
+mise run lint          # check-licenses + vet + golangci-lint + lizard + check-max-lines + check-docs
 mise run vet           # go vet ./...
 mise run golangci-lint # golangci-lint config verify + run
+mise run check-docs    # verify cmd/ndql/docs.json and docs/ are up to date
 ```
 
 Lint configuration: `.golangci.yml`
@@ -193,14 +194,16 @@ mise run check-licenses    # verify headers are present and NOTICE is up-to-date
 
 ## CI
 
-GitHub Actions workflow: `.github/workflows/test.yml`  
-Triggers: push / pull request  
-Steps: `go test -race -cover ./...`
+GitHub Actions workflow: `.github/workflows/test.yml` (calls `berquerant/reusable-workflows` `go-mise-ci.yml` and `actions-lock-verify.yml`)  
+Triggers: push / pull request on `main`  
+Checks: `mise run lint`, `mise run test`, `govulncheck`, and `gh actions-lock --verify`
 
 ---
 
 ## Release
 
+GitHub Actions workflow: `.github/workflows/release.yml` (calls `berquerant/reusable-workflows` `goreleaser-mise-release.yml`)  
+Triggers: push tag `v*.*.*`  
 Managed by GoReleaser: `.goreleaser.yaml`  
 Pinned tool versions are managed through `mise.toml`.
 
