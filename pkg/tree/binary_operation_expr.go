@@ -79,7 +79,7 @@ func (v TreeVisitor) newBinaryOperation(n *BinaryExpr) (string, func(*OP, *OP) (
 	default:
 		cmpFunc, err := v.compareBinaryOperation(n)
 		if err != nil {
-			return "", nil, fmt.Errorf("%w: op=%s", errors.Join(ErrNotImplmented, err), n.Op)
+			return "", nil, fmt.Errorf("%w: op=%s", errors.Join(ErrNotImplemented, err), n.Op)
 		}
 		return "Compare", func(x, y *OP) (*OP, error) {
 			return node.Bool(cmpFunc(x.Compare(y))).AsOp(), nil

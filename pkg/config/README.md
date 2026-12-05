@@ -1,0 +1,46 @@
+# pkg/config
+
+Runtime configuration, execution modes, source notation parsing (`@stdin`, `@-`, `@FILENAME`, literal), and Node input/output streaming for `ndql`.
+
+## File Layout
+
+| File | Responsibility |
+|---|---|
+| `doc.go` | Package comment for `go doc`. |
+| `config.go` | `Config` struct (CLI flag fields, I/O writers, resolved `Sources`), `SetupLogger`, `SetupQuery`, and `Close`. |
+| `mode.go` | `Mode` enum (`ModeQuery`, `ModeDryrun`, `ModeList`, `ModeVersion`, `ModeUnknown`), `NewMode`, `ErrUnknownMode`, and `(*Config).SetupSources` mode-specific argument validation. |
+| `io.go` | `Sources`, source constructors (`NewSource`, `NewSourceOrRaw`, `NewQuerySource`, `NewPathSource`, `NewIndexSource`), stdin conflict detection (`HasStdinConflict`), `ReadInputFromWalker`, `ReadInputFromSource`, `(*Sources).ReadInput`, and `(*Config).WriteNode`. |
+
+## Source Notation & Modes
+
+| Notation | Meaning |
+|---|---|
+| `@stdin` or `@-` | Read from `os.Stdin` (rejected with `ErrStdinConflict` if used by more than one source). |
+| `@FILENAME` | Read from the given file. |
+| Anything else | Used literally (query string for `QUERY`, directory root for `PATH`). |
+
+| Mode | Required Arguments | Sources Configured |
+|---|---|---|
+| `query` | `QUERY [PATH]` (or `QUERY` with `--index`) | `Query` + (`Path` XOR `Index`) |
+| `dryrun` | `QUERY` | `Query` |
+| `list` | `PATH` | `Path` |
+| `version` | none | none (`ErrNoSources`) |
+
+## Usage
+
+```go
+cfg := &config.Config{
+	Mode:   config.ModeQuery,
+	Args:   []string{"select path where not is_dir", "."},
+	Stdout: os.Stdout,
+	Stderr: os.Stderr,
+}
+cfg.SetupLogger()
+defer cfg.Close()
+```
+
+Run package tests with the race detector:
+
+```sh
+mise x -- go test -race -cover ./pkg/config/...
+```

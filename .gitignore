@@ -2,3 +2,5 @@ dist/
 bin/ndql
 bin/tools/
 tmp/
+.git-worktree/
+

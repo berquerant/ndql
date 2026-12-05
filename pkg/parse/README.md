@@ -10,12 +10,13 @@ Zero-dependency, hand-written SQL lexer, recursive-descent / Pratt parser, and A
 
 | File | Responsibility |
 |---|---|
+| `doc.go` | Package comment for `go doc`. |
 | `token.go` | `Span` and internal `token`, `tokenType` (46 types), and case-insensitive `lookupKeyword`. |
 | `lexer.go` | Internal `lexer` (`newLexer`, `nextToken`) scanning identifiers, numbers, strings, operators, delimiters, and comments with byte spans. |
 | `ast.go`, `ast_pred.go` | `Visitor`, `ASTNode`, `StmtNode`, `ExprNode`, and 17 concrete AST node types with nil-safe `Accept` traversal and readable enum JSON marshaling. |
 | `parser.go`, `parser_expr.go` | Internal `parseSQL` implementing recursive-descent statement parsing, Pratt expression parsing, and recursion depth limiting (`maxParseDepth = 256`). |
 | `parse.go` | Public `Parser` interface, `Node` (`= StmtNode`), `Result`, `SQLParser` (`NewSQLParser`), and sentinel `ErrParse`. |
-| `dump.go` | Public `Dump` and `DumpMode` (`DumpModeText`, `DumpModeVerbose`) backed by internal `treeDumper`, used by `ndql dry`. |
+| `dump.go` | Public `Dump` and `DumpMode` (`DumpModeText`, `DumpModeVerbose`) backed by internal `treeDumper`, used by `ndql dryrun`. |
 
 ## Supported Grammar
 
