@@ -21,6 +21,7 @@ var (
 	ErrParseGenResult       = errors.New("ParseGenResult")
 	ErrGenTemplate          = errors.New("GenTemplate")
 	ErrUnsafeOperation      = errors.New("UnsafeOperation")
+	ErrInvalidCapability    = errors.New("InvalidCapability")
 )
 
 func (TreeVisitor) newErr(err error, n parse.ASTNode, msg string, v ...any) error {

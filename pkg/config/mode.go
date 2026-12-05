@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/berquerant/ndql/pkg/iox"
+	"github.com/berquerant/ndql/pkg/tree"
 )
 
 var ErrUnknownMode = errors.New("UnknownMode")
@@ -49,7 +50,11 @@ func (m Mode) String() string { return string(m) }
 
 func (c *Config) SetupSources() error {
 	slog.Debug("Setup sources")
-	s, err := c.newSources(c.Args)
+	policy, err := c.Policy()
+	if err != nil {
+		return err
+	}
+	s, err := c.newSources(c.Args, policy)
 	if errors.Is(err, ErrNoSources) {
 		return nil
 	}
@@ -64,16 +69,16 @@ func (c *Config) SetupSources() error {
 	return nil
 }
 
-func (c Config) newSources(args []string) (*Sources, error) {
+func (c Config) newSources(args []string, policy tree.Policy) (*Sources, error) {
 	switch c.Mode {
 	case ModeVersion:
 		return nil, ErrNoSources
 	case ModeDryrun:
 		return c.newDryrunSources(args)
 	case ModeList:
-		return c.newListSources(args)
+		return c.newListSources(args, policy)
 	case ModeQuery:
-		return c.newQuerySources(args)
+		return c.newQuerySources(args, policy)
 	default:
 		return nil, ErrUnknownMode
 	}
@@ -95,18 +100,18 @@ func (c Config) newDryrunSources(args []string) (*Sources, error) {
 	}
 }
 
-func (c Config) openPathSource(pathSource string) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
+func (c Config) openPathSource(pathSource string, policy tree.Policy) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
 	if c.Root != "" {
 		return NewRootedPathSource(pathSource, c.Root)
 	}
-	walker, path, err := NewPathSource(pathSource, c.Unsafe)
+	walker, path, err := NewPathSource(pathSource, policy.AllowFS())
 	return walker, path, nil, nil, err
 }
 
-func (c Config) newListSources(args []string) (*Sources, error) {
+func (c Config) newListSources(args []string, policy tree.Policy) (*Sources, error) {
 	switch len(args) {
 	case 1:
-		walker, path, root, cache, err := c.openPathSource(args[0])
+		walker, path, root, cache, err := c.openPathSource(args[0], policy)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +126,7 @@ func (c Config) newListSources(args []string) (*Sources, error) {
 	}
 }
 
-func (c Config) newQuerySources(args []string) (*Sources, error) {
+func (c Config) newQuerySources(args []string, policy tree.Policy) (*Sources, error) {
 	switch len(args) {
 	case 1:
 		if c.Index == "" {
@@ -167,7 +172,7 @@ func (c Config) newQuerySources(args []string) (*Sources, error) {
 			return nil, err
 		}
 
-		walker, path, root, cache, err := c.openPathSource(args[1])
+		walker, path, root, cache, err := c.openPathSource(args[1], policy)
 		if err != nil {
 			_ = query.AsReadCloser().Close()
 			return nil, err

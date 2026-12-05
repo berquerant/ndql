@@ -43,9 +43,13 @@ func (r *runner) query(ctx context.Context) error {
 		})
 	}
 
+	policy, err := r.Policy()
+	if err != nil {
+		return err
+	}
 	concurrency := int(r.Concurrency)
 	treeOpts := []tree.Option{
-		tree.WithUnsafe(r.Unsafe),
+		tree.WithPolicy(policy),
 		tree.WithContentCache(r.Sources.ContentCache()),
 	}
 	for i, n := range p.Nodes {

@@ -236,3 +236,70 @@ func TestQueryRootFlagConfinement(t *testing.T) {
 		assert.ErrorIs(t, err, iox.ErrInvalidRoot)
 	})
 }
+
+func TestQueryAllowCapabilities(t *testing.T) {
+	t.Setenv("NDQL_ALLOW_TEST_ENV", "allowed_val")
+
+	outside := t.TempDir()
+	secretFile := filepath.Join(outside, "secret.txt")
+	require.NoError(t, os.WriteFile(secretFile, []byte("secret=leaked"), 0644))
+
+	rootDir := t.TempDir()
+	insideFile := filepath.Join(rootDir, "inside.txt")
+	require.NoError(t, os.WriteFile(insideFile, []byte("greeting=hello"), 0644))
+
+	t.Run("--allow env permits env but blocks sh", func(t *testing.T) {
+		out, err := runConfig(t, &config.Config{
+			Mode:  config.ModeQuery,
+			Allow: []string{"env"},
+			Args:  []string{`select env("NDQL_ALLOW_TEST_ENV") as v where not is_dir`, insideFile},
+		})
+		require.NoError(t, err)
+		assert.Contains(t, out, `"v":"allowed_val"`)
+
+		_, err = runConfig(t, &config.Config{
+			Mode:  config.ModeQuery,
+			Allow: []string{"env"},
+			Args:  []string{`select sh("echo x=1")`, insideFile},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+	})
+
+	t.Run("--allow delay and --allow func:sleep permit sleep", func(t *testing.T) {
+		for _, allow := range [][]string{{"delay"}, {"func:sleep"}} {
+			out, err := runConfig(t, &config.Config{
+				Mode:  config.ModeQuery,
+				Allow: allow,
+				Args:  []string{`select sleep(0) as s where not is_dir`, insideFile},
+			})
+			require.NoError(t, err)
+			assert.Contains(t, out, `"s":0`)
+		}
+	})
+
+	t.Run("--allow fs with --root still confines grep to --root", func(t *testing.T) {
+		indexFile := filepath.Join(outside, "index.jsonl")
+		row, err := json.Marshal(map[string]any{"path": secretFile})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(indexFile, append(row, '\n'), 0644))
+
+		out, err := runConfig(t, &config.Config{
+			Mode:  config.ModeQuery,
+			Index: "@" + indexFile,
+			Root:  rootDir,
+			Allow: []string{"fs"},
+			Args:  []string{`select grep("(?P<k>[a-z]+)=(?P<v>.+)", "$k=$v")`},
+		})
+		require.NoError(t, err)
+		assert.Empty(t, strings.TrimSpace(out))
+	})
+
+	t.Run("invalid --allow token fails with ErrInvalidCapability", func(t *testing.T) {
+		_, err := runConfig(t, &config.Config{
+			Mode:  config.ModeQuery,
+			Allow: []string{"bogus"},
+			Args:  []string{`select path`, insideFile},
+		})
+		assert.ErrorIs(t, err, tree.ErrInvalidCapability)
+	})
+}

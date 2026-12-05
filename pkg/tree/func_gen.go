@@ -185,8 +185,8 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: readFileOrString requires String: %v", ErrInvalidArgument, d)
 	}
-	if !v.opts.Unsafe && strings.HasPrefix(s.Raw(), "@") {
-		return nil, fmt.Errorf("%w: @file source in query is disabled in safe mode (use --unsafe to allow)", ErrUnsafeOperation)
+	if !v.opts.Policy.AllowFS() && strings.HasPrefix(s.Raw(), "@") {
+		return nil, fmt.Errorf("%w: @file source in query is disabled in safe mode (use --allow fs or --unsafe)", ErrUnsafeOperation)
 	}
 	src, err := iox.NewFileOrStringSource(s.Raw())
 	if err != nil {
@@ -230,7 +230,7 @@ func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: failed to create expr template", err)
 		}
-		return NewExprGenTemplate(string(b), WithUnsafe(v.opts.Unsafe)), nil
+		return NewExprGenTemplate(string(b), WithPolicy(v.opts.Policy)), nil
 	})
 }
 
@@ -279,8 +279,8 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // grep("func (?P<name>[^(]+)", "func=$name")
 // ```
 func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
-	if !v.opts.Unsafe && v.opts.ContentCache == nil {
-		return nil, fmt.Errorf("%w: grep requires a confined root path in safe mode (use --unsafe to allow)", ErrUnsafeOperation)
+	if !v.opts.Policy.AllowFS() && v.opts.ContentCache == nil {
+		return nil, fmt.Errorf("%w: grep requires --root DIR, --allow fs, or --unsafe", ErrUnsafeOperation)
 	}
 	return v.newGeneratorFunction(args, FuncGrep, 2, 2, func(x ...ND) (GenTemplate, error) {
 		expr, ok := x[0].AsOp().String()
@@ -291,7 +291,7 @@ func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
 		if !ok {
 			return nil, fmt.Errorf("%w: grep template requires tmpl", ErrInvalidArgument)
 		}
-		return NewRegexpGenTemplate(expr.Raw(), tmpl.Raw(), WithUnsafe(v.opts.Unsafe), WithContentCache(v.opts.ContentCache)), nil
+		return NewRegexpGenTemplate(expr.Raw(), tmpl.Raw(), WithPolicy(v.opts.Policy), WithContentCache(v.opts.ContentCache)), nil
 	})
 }
 
@@ -349,7 +349,7 @@ func (v TreeVisitor) funcCallTmpl(args []ExprNode) (NFunction, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: failed to create tmpl template", err)
 		}
-		return NewStringGenTemplate(string(b), WithUnsafe(v.opts.Unsafe)), nil
+		return NewStringGenTemplate(string(b), WithPolicy(v.opts.Policy)), nil
 	})
 }
 

@@ -23,15 +23,15 @@ import (
 // - n: node
 
 type ExprGenTemplate struct {
-	expr   string
-	unsafe bool
+	expr     string
+	allowEnv bool
 }
 
 func NewExprGenTemplate(expr string, opts ...Option) *ExprGenTemplate {
 	o := newOptions(opts...)
 	return &ExprGenTemplate{
-		expr:   expr,
-		unsafe: o.Unsafe,
+		expr:     expr,
+		allowEnv: o.Policy.AllowEnv(),
 	}
 }
 
@@ -59,7 +59,7 @@ func (g ExprGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 
 func (g ExprGenTemplate) newEnv(n *N) map[string]any {
 	env := make(map[string]any)
-	if g.unsafe {
+	if g.allowEnv {
 		env = g.environAsMap()
 	}
 	return map[string]any{
