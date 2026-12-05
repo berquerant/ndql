@@ -17,6 +17,7 @@ type Config struct {
 
 	Index     string `name:"index" short:"i" usage:"index source; exclusive with paths"`
 	RawOutput bool   `name:"raw" usage:"enable raw output"`
+	Unsafe    bool   `name:"unsafe" usage:"disable safe mode restrictions (allow sh, lua, env, envor, abspath, sleep, @file in queries, and unrestricted filesystem access)"`
 
 	Mode  Mode     `name:"-"`
 	Query string   `name:"-"`

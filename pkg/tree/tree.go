@@ -11,8 +11,8 @@ import (
 )
 
 // AsIter converts AST into a function and applies to the iterator.
-func AsIter(ctx context.Context, it NIter, n ASTNode) (NIter, error) {
-	function, err := NewTreeVisitor(ctx).Visit(n)
+func AsIter(ctx context.Context, it NIter, n ASTNode, opts ...Option) (NIter, error) {
+	function, err := NewTreeVisitor(ctx, opts...).Visit(n)
 	if err != nil {
 		return nil, err
 	}
@@ -36,13 +36,13 @@ func AsIter(ctx context.Context, it NIter, n ASTNode) (NIter, error) {
 	}, nil
 }
 
-func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC chan<- *N) error {
+func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC chan<- *N, opts ...Option) error {
 	defer close(recvC)
 
 	if concurrency < 1 {
 		concurrency = 1
 	}
-	function, err := NewTreeVisitor(ctx).Visit(n)
+	function, err := NewTreeVisitor(ctx, opts...).Visit(n)
 	if err != nil {
 		return err
 	}
@@ -63,6 +63,9 @@ func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC cha
 						logx.Trace("ignore node", logx.Err(err))
 						continue
 					}
+					if errors.Is(err, ErrUnsafeOperation) {
+						return err
+					}
 					if err != nil {
 						slog.Debug("failed to yield node", logx.JSON("node", x), logx.Err(err))
 						continue
@@ -81,12 +84,12 @@ func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC cha
 		})
 	}
 
+loop:
 	for x := range it {
 		select {
 		case <-eCtx.Done():
-			return eCtx.Err()
-		default:
-			sendC <- x
+			break loop
+		case sendC <- x:
 		}
 	}
 	close(sendC)

@@ -1,6 +1,6 @@
 # lua(script: String, entrypoint: String) -> []Node
 
-This is one of the available generators.
+This is one of the available generators (requires `--unsafe`).
 It generates nodes by executing Lua scripts.
 
 The entrypoint must specify a function predefined within the script

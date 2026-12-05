@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/berquerant/ndql/pkg/iox"
+	"github.com/berquerant/ndql/pkg/node"
 	"github.com/berquerant/ndql/pkg/regexpx"
 )
 
@@ -16,14 +17,17 @@ import (
 // grep(pattern, template)
 
 type RegexpGenTemplate struct {
-	expr string
-	tmpl string
+	expr  string
+	tmpl  string
+	cache iox.ContentCache
 }
 
-func NewRegexpGenTemplate(expr, tmpl string) *RegexpGenTemplate {
+func NewRegexpGenTemplate(expr, tmpl string, opts ...Option) *RegexpGenTemplate {
+	o := newOptions(opts...)
 	return &RegexpGenTemplate{
-		expr: expr,
-		tmpl: tmpl,
+		expr:  expr,
+		tmpl:  tmpl,
+		cache: o.contentCache(),
 	}
 }
 
@@ -35,8 +39,15 @@ func (g RegexpGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 		return nil, fmt.Errorf("%w: failed to compile expr", errors.Join(ErrGenTemplate, err))
 	}
 
-	p := n.GetPath()
-	c, err := regexpGenTemplateCache.Get(p.Raw())
+	rawPath, ok := n.Get(node.KeyPath)
+	if !ok {
+		return nil, fmt.Errorf("%w: missing path column", ErrGenTemplate)
+	}
+	p, ok := rawPath.AsOp().String()
+	if !ok {
+		return nil, fmt.Errorf("%w: path column is not a string", ErrGenTemplate)
+	}
+	c, err := g.cache.Get(p.Raw())
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to read content to grep, file=%s", errors.Join(ErrGenTemplate, err), p.Raw())
 	}

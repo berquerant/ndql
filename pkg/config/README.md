@@ -7,9 +7,9 @@ Runtime configuration, execution modes, source notation parsing (`@stdin`, `@-`,
 | File | Responsibility |
 |---|---|
 | `doc.go` | Package comment for `go doc`. |
-| `config.go` | `Config` struct (CLI flag fields, I/O writers, resolved `Sources`), `SetupLogger`, `SetupQuery`, and `Close`. |
+| `config.go` | `Config` struct (CLI flag fields including `--unsafe`, I/O writers, resolved `Sources`), `SetupLogger`, `SetupQuery`, and `Close`. |
 | `mode.go` | `Mode` enum (`ModeQuery`, `ModeDryrun`, `ModeList`, `ModeVersion`, `ModeUnknown`), `NewMode`, `ErrUnknownMode`, and `(*Config).SetupSources` mode-specific argument validation. |
-| `io.go` | `Sources`, source constructors (`NewSource`, `NewSourceOrRaw`, `NewQuerySource`, `NewPathSource`, `NewIndexSource`), stdin conflict detection (`HasStdinConflict`), `ReadInputFromWalker`, `ReadInputFromSource`, `(*Sources).ReadInput`, and `(*Config).WriteNode`. |
+| `io.go` | `Sources`, source constructors (`NewSource`, `NewSourceOrRaw`, `NewQuerySource`, `NewPathSource`, `NewIndexSource`), stdin conflict detection (`HasStdinConflict`), `ReadInputFromWalker`, `ReadInputFromSource`, `(*Sources).ReadInput`, `(*Sources).ContentCache`, `(*Sources).Close`, and `(*Config).WriteNode`. |
 
 ## Source Notation & Modes
 

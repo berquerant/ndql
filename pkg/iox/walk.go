@@ -26,13 +26,23 @@ type WalkerEntry struct {
 }
 
 type ReaderWalker struct {
-	r io.Reader
+	r      io.Reader
+	noStat bool
 }
 
 // NewReaderWalker returns a Walker that walks the paths from the io.Reader.
 func NewReaderWalker(r io.Reader) *ReaderWalker {
 	return &ReaderWalker{
 		r: r,
+	}
+}
+
+// NewSafeReaderWalker returns a Walker that walks the paths from the io.Reader
+// without probing host files via os.Stat.
+func NewSafeReaderWalker(r io.Reader) *ReaderWalker {
+	return &ReaderWalker{
+		r:      r,
+		noStat: true,
 	}
 }
 
@@ -46,11 +56,13 @@ func (w *ReaderWalker) Walk() iter.Seq[*WalkerEntry] {
 			e := &WalkerEntry{
 				Path: path,
 			}
-			if stat, err := os.Stat(path); err == nil {
-				e.IsDir = stat.IsDir()
-				e.ModTime = stat.ModTime()
-				e.Mode = stat.Mode()
-				e.Size = stat.Size()
+			if !w.noStat {
+				if stat, err := os.Stat(path); err == nil {
+					e.IsDir = stat.IsDir()
+					e.ModTime = stat.ModTime()
+					e.Mode = stat.Mode()
+					e.Size = stat.Size()
+				}
 			}
 			logx.Trace("ReaderWalker", slog.String("path", e.Path))
 			if !yield(e) {
@@ -87,6 +99,122 @@ func (w PathWalker) Walk() iter.Seq[*WalkerEntry] {
 				IsDir:   info.IsDir(),
 			}
 			logx.Trace("PathWalker", slog.String("path", path))
+			if !yield(e) {
+				return filepath.SkipAll
+			}
+			return nil
+		})
+	}
+}
+
+// RootPathWalker walks a directory tree or single file confined within an os.Root.
+// Symlinks pointing outside the root are skipped.
+type RootPathWalker struct {
+	root       *os.Root
+	baseDir    string
+	singleFile string
+}
+
+// NewRootPathWalker returns a Walker confined within an os.Root rooted at base
+// (or its parent directory when base is a single file).
+func NewRootPathWalker(base string) (*RootPathWalker, error) {
+	info, err := os.Stat(base)
+	if err != nil {
+		return nil, err
+	}
+	cleanBase := filepath.Clean(base)
+	if info.IsDir() {
+		root, err := os.OpenRoot(cleanBase)
+		if err != nil {
+			return nil, err
+		}
+		return &RootPathWalker{
+			root:    root,
+			baseDir: cleanBase,
+		}, nil
+	}
+	parentDir := filepath.Dir(cleanBase)
+	fileName := filepath.Base(cleanBase)
+	root, err := os.OpenRoot(parentDir)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := root.Stat(fileName); err != nil {
+		_ = root.Close()
+		return nil, err
+	}
+	return &RootPathWalker{
+		root:       root,
+		baseDir:    parentDir,
+		singleFile: fileName,
+	}, nil
+}
+
+var _ Walker = &RootPathWalker{}
+
+func (w *RootPathWalker) Root() *os.Root     { return w.root }
+func (w *RootPathWalker) BaseDir() string    { return w.baseDir }
+func (w *RootPathWalker) SingleFile() string { return w.singleFile }
+func (w *RootPathWalker) Close() error {
+	if w.root != nil {
+		return w.root.Close()
+	}
+	return nil
+}
+
+func (w *RootPathWalker) ContentCache() ContentCache {
+	return NewRootFileContentCache(w.root, w.baseDir, w.singleFile)
+}
+
+func (w *RootPathWalker) Walk() iter.Seq[*WalkerEntry] {
+	if w.singleFile != "" {
+		return w.walkSingleFile()
+	}
+	return w.walkDir()
+}
+
+func (w *RootPathWalker) walkSingleFile() iter.Seq[*WalkerEntry] {
+	return func(yield func(*WalkerEntry) bool) {
+		info, err := w.root.Stat(w.singleFile)
+		if err != nil {
+			return
+		}
+		e := &WalkerEntry{
+			Path:    filepath.Join(w.baseDir, w.singleFile),
+			Size:    info.Size(),
+			Mode:    info.Mode(),
+			ModTime: info.ModTime(),
+			IsDir:   info.IsDir(),
+		}
+		logx.Trace("RootPathWalker", slog.String("path", e.Path))
+		yield(e)
+	}
+}
+
+func (w *RootPathWalker) walkDir() iter.Seq[*WalkerEntry] {
+	return func(yield func(*WalkerEntry) bool) {
+		_ = fs.WalkDir(w.root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.Type()&fs.ModeSymlink != 0 {
+				if _, statErr := w.root.Stat(rel); statErr != nil {
+					return nil
+				}
+			}
+			info, infoErr := d.Info()
+			if infoErr != nil {
+				return nil
+			}
+			p := filepath.Join(w.baseDir, rel)
+			e := &WalkerEntry{
+				Path:    p,
+				Size:    info.Size(),
+				Mode:    info.Mode(),
+				ModTime: info.ModTime(),
+				IsDir:   info.IsDir(),
+			}
+			logx.Trace("RootPathWalker", slog.String("path", p))
 			if !yield(e) {
 				return filepath.SkipAll
 			}

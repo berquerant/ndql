@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 
 	"github.com/berquerant/ndql/pkg/cachex"
 	"github.com/berquerant/ndql/pkg/util"
@@ -45,10 +46,16 @@ func NewShellGenTemplate(text string) *ShellGenTemplate {
 
 var _ GenTemplate = &ShellGenTemplate{}
 
-var shellGenTemplateCache = util.Must(cachex.NewTmpFileCache(util.TempDir("shell_template")))
+var getShellGenTemplateCache = sync.OnceValues(func() (*cachex.Cache[string], error) {
+	return cachex.NewTmpFileCache(util.TempDir("shell_template"))
+})
 
 func (g ShellGenTemplate) Generate(ctx context.Context, n *N) ([]byte, error) {
-	t, err := shellGenTemplateCache.Get(g.generateScript())
+	c, err := getShellGenTemplateCache()
+	if err != nil {
+		return nil, fmt.Errorf("%w: cannot initialize shell template cache", errors.Join(ErrGenTemplate, err))
+	}
+	t, err := c.Get(g.generateScript())
 	if err != nil {
 		return nil, fmt.Errorf("%w: cannot get shell template", errors.Join(ErrGenTemplate, err))
 	}

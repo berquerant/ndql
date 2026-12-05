@@ -54,6 +54,7 @@ func (c *Config) SetupSources() error {
 		return err
 	}
 	if s.HasStdinConflict() {
+		_ = s.Close()
 		return ErrStdinConflict
 	}
 	c.Sources = s
@@ -95,7 +96,7 @@ func (c Config) newListSources(args []string) (*Sources, error) {
 	switch len(args) {
 	case 1:
 		pathSource := args[0]
-		walker, path, err := NewPathSource(pathSource)
+		walker, path, err := NewPathSource(pathSource, c.Unsafe)
 		if err != nil {
 			return nil, err
 		}
@@ -123,6 +124,7 @@ func (c Config) newQuerySources(args []string) (*Sources, error) {
 		slog.Debug("Use index", slog.String("source", c.Index))
 		index, err := NewSource(c.Index)
 		if err != nil {
+			_ = query.AsReadCloser().Close()
 			return nil, err
 		}
 		return &Sources{
@@ -140,8 +142,9 @@ func (c Config) newQuerySources(args []string) (*Sources, error) {
 		}
 
 		pathSource := args[1]
-		walker, path, err := NewPathSource(pathSource)
+		walker, path, err := NewPathSource(pathSource, c.Unsafe)
 		if err != nil {
+			_ = query.AsReadCloser().Close()
 			return nil, err
 		}
 		return &Sources{

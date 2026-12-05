@@ -1,6 +1,6 @@
 # sh(script: String) -> []Node
 
-This is one of the available generators.
+This is one of the available generators (requires `--unsafe`).
 It generates nodes by executing bash scripts.
 
 Environment variables are available directly within the script.

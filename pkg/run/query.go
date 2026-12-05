@@ -44,10 +44,14 @@ func (r *runner) query(ctx context.Context) error {
 	}
 
 	concurrency := int(r.Concurrency)
+	treeOpts := []tree.Option{
+		tree.WithUnsafe(r.Unsafe),
+		tree.WithContentCache(r.Sources.ContentCache()),
+	}
 	for i, n := range p.Nodes {
 		vit := cit.Clone()
 		eg.Go(func() error {
-			if err := tree.AsChan(eCtx, vit.Values(), n, concurrency, recvCs[i]); err != nil {
+			if err := tree.AsChan(eCtx, vit.Values(), n, concurrency, recvCs[i], treeOpts...); err != nil {
 				return fmt.Errorf("%w: node[%d]", err, i)
 			}
 			return nil

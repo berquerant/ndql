@@ -56,7 +56,7 @@ func TestGenTemplateExprLua(t *testing.T) {
 		},
 		{
 			title: "expr env",
-			g:     tree.NewExprGenTemplate(`"k1=" + e.KEY`),
+			g:     tree.NewExprGenTemplate(`"k1=" + e.KEY`, tree.WithUnsafe(true)),
 			n:     node.New(),
 			e: map[string]string{
 				"KEY": "VALUE",
@@ -116,7 +116,7 @@ func TestGenTemplateRegexp(t *testing.T) {
 	runGenTemplateTest(t, []*genTemplateTestcase{
 		{
 			title: "regexp const",
-			g:     tree.NewRegexpGenTemplate(`a_key1`, `const`),
+			g:     tree.NewRegexpGenTemplate(`a_key1`, `const`, tree.WithUnsafe(true)),
 			n: node.FromMap(map[string]node.Data{
 				node.KeyPath: node.String(regexpTestfile),
 			}),
@@ -124,7 +124,7 @@ func TestGenTemplateRegexp(t *testing.T) {
 		},
 		{
 			title: "regexp match",
-			g:     tree.NewRegexpGenTemplate(`a_key1=(?P<a1>.+)`, `a1=$a1`),
+			g:     tree.NewRegexpGenTemplate(`a_key1=(?P<a1>.+)`, `a1=$a1`, tree.WithUnsafe(true)),
 			n: node.FromMap(map[string]node.Data{
 				node.KeyPath: node.String(regexpTestfile),
 			}),
@@ -132,7 +132,7 @@ func TestGenTemplateRegexp(t *testing.T) {
 		},
 		{
 			title: "regexp multiple match",
-			g:     tree.NewRegexpGenTemplate(`(?P<k>b_[^=]+)=(?P<v>.+)`, `$k=$v`),
+			g:     tree.NewRegexpGenTemplate(`(?P<k>b_[^=]+)=(?P<v>.+)`, `$k=$v`, tree.WithUnsafe(true)),
 			n: node.FromMap(map[string]node.Data{
 				node.KeyPath: node.String(regexpTestfile),
 			}),
@@ -152,7 +152,7 @@ func TestGenTemplateStringShell(t *testing.T) {
 		},
 		{
 			title: "string env",
-			g:     tree.NewStringGenTemplate(`k1={{ env "KEY" }},k2={{ env "missing" }}`),
+			g:     tree.NewStringGenTemplate(`k1={{ env "KEY" }},k2={{ env "missing" }}`, tree.WithUnsafe(true)),
 			n:     node.New(),
 			e: map[string]string{
 				"KEY": "VALUE",
@@ -161,7 +161,7 @@ func TestGenTemplateStringShell(t *testing.T) {
 		},
 		{
 			title: "string envor",
-			g:     tree.NewStringGenTemplate(`k1={{ envor "KEY" "default" }},k2={{ envor "missing" "default" }}`),
+			g:     tree.NewStringGenTemplate(`k1={{ envor "KEY" "default" }},k2={{ envor "missing" "default" }}`, tree.WithUnsafe(true)),
 			n:     node.New(),
 			e: map[string]string{
 				"KEY": "VALUE",

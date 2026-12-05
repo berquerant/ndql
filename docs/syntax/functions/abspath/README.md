@@ -1,3 +1,3 @@
 # abspath(path: String) -> String
 
-[filepath.Abs](https://pkg.go.dev/path/filepath#Abs).
+[filepath.Abs](https://pkg.go.dev/path/filepath#Abs) (requires `--unsafe`).
