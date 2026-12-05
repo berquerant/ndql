@@ -289,7 +289,7 @@ func init() {
 func (v TreeVisitor) visitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
 	handler, ok := funcCallHandlers[n.LowerName()]
 	if !ok {
-		return nil, ErrNotImplmented
+		return nil, ErrNotImplemented
 	}
 	return handler(v, n.Args)
 }

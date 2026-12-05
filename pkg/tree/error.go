@@ -12,7 +12,7 @@ import (
 
 var (
 	ErrIgnore               = errors.New("Ignore")
-	ErrNotImplmented        = errors.New("NotImplemented")
+	ErrNotImplemented       = errors.New("NotImplemented")
 	ErrInvalidTree          = errors.New("InvalidTree")
 	ErrInvalidKey           = errors.New("InvalidKey")
 	ErrInvalidValue         = errors.New("InvalidValue")
@@ -31,7 +31,7 @@ func (TreeVisitor) newErr(err error, n parse.ASTNode, msg string, v ...any) erro
 }
 
 func (v TreeVisitor) notImplemented(n parse.ASTNode, msg string, a ...any) error {
-	return v.newErr(ErrNotImplmented, n, msg, a...)
+	return v.newErr(ErrNotImplemented, n, msg, a...)
 }
 
 func (v TreeVisitor) invalidTree(n parse.ASTNode, msg string, a ...any) error {
