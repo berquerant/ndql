@@ -1,0 +1,153 @@
+package run_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/berquerant/ndql/pkg/config"
+	"github.com/berquerant/ndql/pkg/run"
+	"github.com/berquerant/ndql/pkg/tree"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func runConfig(t *testing.T, c *config.Config) (string, error) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	c.Stdout = &stdout
+	c.Stderr = &stderr
+	c.Quiet = true
+	c.SetupLogger()
+	err := run.Main(context.Background(), c)
+	return stdout.String(), err
+}
+
+func TestQuerySafeModeBlocksUnsafe(t *testing.T) {
+	t.Setenv("NDQL_E2E_SECRET", "hidden_value")
+
+	outside := t.TempDir()
+	secretFile := filepath.Join(outside, "secret.txt")
+	require.NoError(t, os.WriteFile(secretFile, []byte("secret=leaked"), 0644))
+	markerFile := filepath.Join(outside, "created_by_sh")
+
+	rootDir := t.TempDir()
+	insideFile := filepath.Join(rootDir, "inside.txt")
+	require.NoError(t, os.WriteFile(insideFile, []byte("greeting=hello"), 0644))
+
+	t.Run("safe mode blocks sh and creates no side effect", func(t *testing.T) {
+		_, err := runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{fmt.Sprintf(`select sh("touch %s; echo x=1")`, markerFile), rootDir},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+		_, statErr := os.Stat(markerFile)
+		assert.True(t, os.IsNotExist(statErr))
+	})
+
+	t.Run("safe mode blocks lua, env, and @file in tmpl/expr", func(t *testing.T) {
+		_, err := runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{`select lua("function f(n) return 'x=1' end", "f")`, rootDir},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+
+		_, err = runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{`select env("NDQL_E2E_SECRET")`, rootDir},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+
+		_, err = runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{fmt.Sprintf(`select tmpl("@%s")`, secretFile), rootDir},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+
+		_, err = runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{fmt.Sprintf(`select expr("@%s")`, secretFile), rootDir},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+	})
+}
+
+func TestQuerySafeModeConfinementAndUnsafeFlag(t *testing.T) {
+	t.Setenv("NDQL_E2E_SECRET", "hidden_value")
+
+	outside := t.TempDir()
+	secretFile := filepath.Join(outside, "secret.txt")
+	require.NoError(t, os.WriteFile(secretFile, []byte("secret=leaked"), 0644))
+
+	rootDir := t.TempDir()
+	insideFile := filepath.Join(rootDir, "inside.txt")
+	require.NoError(t, os.WriteFile(insideFile, []byte("greeting=hello"), 0644))
+	require.NoError(t, os.Symlink(secretFile, filepath.Join(rootDir, "escape.txt")))
+
+	t.Run("safe mode skips escaping symlink and allows root-confined grep", func(t *testing.T) {
+		out, err := runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{`select grep("greeting=(?P<g>.+)", "g=$g") where not is_dir`, rootDir},
+		})
+		require.NoError(t, err)
+		assert.Contains(t, out, `"g":"hello"`)
+		assert.NotContains(t, out, "leaked")
+		assert.NotContains(t, out, "escape.txt")
+	})
+
+	t.Run("safe mode blocks AS path grep forgery", func(t *testing.T) {
+		out, err := runConfig(t, &config.Config{
+			Mode: config.ModeQuery,
+			Args: []string{
+				fmt.Sprintf(`select grep("(?P<k>.+)=(?P<v>.+)", "$k=$v") from (select "%s" as path)`, secretFile),
+				rootDir,
+			},
+		})
+		require.NoError(t, err)
+		assert.Empty(t, strings.TrimSpace(out))
+	})
+
+	t.Run("safe mode blocks grep with --index", func(t *testing.T) {
+		indexFile := filepath.Join(outside, "index.jsonl")
+		row, err := json.Marshal(map[string]any{"path": secretFile})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(indexFile, append(row, '\n'), 0644))
+
+		_, err = runConfig(t, &config.Config{
+			Mode:  config.ModeQuery,
+			Index: "@" + indexFile,
+			Args:  []string{`select grep("(?P<k>.+)=(?P<v>.+)", "$k=$v")`},
+		})
+		assert.ErrorIs(t, err, tree.ErrUnsafeOperation)
+	})
+
+	t.Run("safe mode list with @file skips host os.Stat", func(t *testing.T) {
+		listFile := filepath.Join(outside, "paths.txt")
+		require.NoError(t, os.WriteFile(listFile, []byte(secretFile+"\n"), 0644))
+
+		out, err := runConfig(t, &config.Config{
+			Mode: config.ModeList,
+			Args: []string{"@" + listFile},
+		})
+		require.NoError(t, err)
+		var got map[string]any
+		require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(out)), &got))
+		assert.Equal(t, secretFile, got["path"])
+		assert.Equal(t, float64(0), got["size"])
+	})
+
+	t.Run("--unsafe allows sh and env", func(t *testing.T) {
+		out, err := runConfig(t, &config.Config{
+			Mode:   config.ModeQuery,
+			Unsafe: true,
+			Args:   []string{`select env("NDQL_E2E_SECRET") as s where not is_dir`, insideFile},
+		})
+		require.NoError(t, err)
+		assert.Contains(t, out, `"s":"hidden_value"`)
+	})
+}

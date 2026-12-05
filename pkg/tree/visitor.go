@@ -47,12 +47,14 @@ import (
 // - `-` (unary)
 // - `~`
 type TreeVisitor struct {
-	ctx context.Context
+	ctx  context.Context
+	opts Options
 }
 
-func NewTreeVisitor(ctx context.Context) *TreeVisitor {
+func NewTreeVisitor(ctx context.Context, opts ...Option) *TreeVisitor {
 	return &TreeVisitor{
-		ctx: ctx,
+		ctx:  ctx,
+		opts: newOptions(opts...),
 	}
 }
 

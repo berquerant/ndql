@@ -104,6 +104,7 @@
 - [relpath](./relpath/README.md)
 - [sh](./sh/README.md)
 - [size](./size/README.md)
+- [sleep](./sleep/README.md)
 - [strtotime](./strtotime/README.md)
 - [timeformat](./timeformat/README.md)
 - [tmpl](./tmpl/README.md)

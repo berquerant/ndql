@@ -20,6 +20,7 @@ var (
 	ErrInvalidFunctionArity = errors.New("InvalidFunctionArity")
 	ErrParseGenResult       = errors.New("ParseGenResult")
 	ErrGenTemplate          = errors.New("GenTemplate")
+	ErrUnsafeOperation      = errors.New("UnsafeOperation")
 )
 
 func (TreeVisitor) newErr(err error, n parse.ASTNode, msg string, v ...any) error {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"log/slog"
 	"strings"
@@ -74,18 +75,28 @@ func NewQuerySource(v string) (iox.Source, error) {
 	return r, nil
 }
 
-func NewPathSource(v string) (iox.Walker, iox.Source, error) {
+func NewPathSource(v string, unsafe bool) (iox.Walker, iox.Source, error) {
 	logger := slog.With(slog.String("source", v))
 	logger.Debug("Use path")
 	r, err := NewSource(v)
 	switch {
 	case errors.Is(err, ErrInvalidSource):
 		logger.Debug("Use path as raw")
-		return iox.NewPathWalker(v), nil, nil
+		if unsafe {
+			return iox.NewPathWalker(v), nil, nil
+		}
+		w, err := iox.NewRootPathWalker(v)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: invalid path source", err)
+		}
+		return w, nil, nil
 	case err != nil:
 		return nil, nil, fmt.Errorf("%w: invalid path source", err)
 	default:
-		return iox.NewReaderWalker(r.AsReadCloser()), r, nil
+		if unsafe {
+			return iox.NewReaderWalker(r.AsReadCloser()), r, nil
+		}
+		return iox.NewSafeReaderWalker(r.AsReadCloser()), r, nil
 	}
 }
 
@@ -180,6 +191,13 @@ func (s *Sources) ReadInput() (iter.Seq[*node.Node], error) {
 	}
 }
 
+func (s *Sources) ContentCache() iox.ContentCache {
+	if rw, ok := s.Path.(*iox.RootPathWalker); ok {
+		return rw.ContentCache()
+	}
+	return nil
+}
+
 func (s *Sources) Close() error {
 	var errs []error
 	if x := s.Query; x != nil {
@@ -190,6 +208,9 @@ func (s *Sources) Close() error {
 	}
 	if x := s.Index; x != nil {
 		errs = append(errs, x.AsReadCloser().Close())
+	}
+	if c, ok := s.Path.(io.Closer); ok {
+		errs = append(errs, c.Close())
 	}
 	return errors.Join(errs...)
 }

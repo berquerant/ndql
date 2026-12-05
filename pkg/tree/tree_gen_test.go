@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/berquerant/ndql/pkg/node"
+	"github.com/berquerant/ndql/pkg/tree"
 	"github.com/stretchr/testify/require"
 )
 
@@ -56,6 +57,7 @@ func TestAsIterGrep(t *testing.T) {
 				},
 			}),
 			query: `select grep("(?P<k>b_[^=]+)=(?P<v>.+)", "$k=$v")`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					node.KeyPath: node.String(grepTargetFile),
@@ -75,6 +77,7 @@ func TestAsIterGrep(t *testing.T) {
 				},
 			}),
 			query: `select grep("a_key1=(?P<a1>.+)", "k1=$a1")`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					node.KeyPath: node.String(grepTargetFile),
@@ -90,6 +93,7 @@ func TestAsIterGrep(t *testing.T) {
 				},
 			}),
 			query: `select grep("unmatched", "k2=matched")`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 		},
 	})
 }
@@ -121,6 +125,7 @@ func TestAsIterExpr(t *testing.T) {
 				},
 			}),
 			query: fmt.Sprintf(`select expr("@%s")`, exprFile),
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -136,6 +141,7 @@ func TestAsIterExpr(t *testing.T) {
 				},
 			}),
 			query: fmt.Sprintf(`select expr("@%s")`, exprJSONFile),
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -182,6 +188,7 @@ func TestAsIterLua(t *testing.T) {
 			query: `select lua("function f(n)
   return 'k2=' .. n.k1
 end", "f")`,
+			opts: []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -197,6 +204,7 @@ end", "f")`,
 				},
 			}),
 			query: fmt.Sprintf(`select lua("@%s", "f")`, luaFile),
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -214,6 +222,7 @@ end", "f")`,
 			query: `select lua("function f(n)
   return 'k2=' .. n.k1 .. '\\nk2=' .. n.k1 .. '2'
 end", "f")`,
+			opts: []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -239,6 +248,7 @@ func TestAsIterSh(t *testing.T) {
 				},
 			}),
 			query: `select sh("echo k2=$(get k1)")`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -254,6 +264,7 @@ func TestAsIterSh(t *testing.T) {
 				},
 			}),
 			query: fmt.Sprintf(`select sh("@%s")`, shFile),
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -269,6 +280,7 @@ func TestAsIterSh(t *testing.T) {
 				},
 			}),
 			query: `select sh("echo k2=$(get k1); echo k2=$(get k1)1")`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),
@@ -309,6 +321,7 @@ func TestAsIterTmpl(t *testing.T) {
 				},
 			}),
 			query: fmt.Sprintf(`select tmpl("@%s")`, tmplFile),
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("v1"),

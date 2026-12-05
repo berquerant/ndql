@@ -27,12 +27,15 @@ import (
 // ### envor
 // os.Getenv with default value, like 'envor "KEY" "default_value"'.
 type StringGenTemplate struct {
-	text string
+	text   string
+	unsafe bool
 }
 
-func NewStringGenTemplate(text string) *StringGenTemplate {
+func NewStringGenTemplate(text string, opts ...Option) *StringGenTemplate {
+	o := newOptions(opts...)
 	return &StringGenTemplate{
-		text: text,
+		text:   text,
+		unsafe: o.Unsafe,
 	}
 }
 
@@ -46,7 +49,11 @@ const (
 var _ GenTemplate = &StringGenTemplate{}
 
 func (g StringGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
-	t, err := stringGenTemplateCache.Get(g.text)
+	cache := safeStringGenTemplateCache
+	if g.unsafe {
+		cache = stringGenTemplateCache
+	}
+	t, err := cache.Get(g.text)
 	if err != nil {
 		return nil, fmt.Errorf("%w: cannot get text template", errors.Join(ErrGenTemplate, err))
 	}
@@ -57,9 +64,12 @@ func (g StringGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-var stringGenTemplateCache = util.Must(cachex.NewTextTemplateCache(template.FuncMap{
-	genTemplateFuncEnv:   os.Getenv,
-	genTemplateFuncEnvOr: genTemplateEnvOr,
-	// genTemplateFuncGetOr: genTemplateGetOr,
-	// genTemplateFuncGet:   genTemplateGet,
-}))
+var (
+	safeStringGenTemplateCache = util.Must(cachex.NewTextTemplateCache(template.FuncMap{}))
+	stringGenTemplateCache     = util.Must(cachex.NewTextTemplateCache(template.FuncMap{
+		genTemplateFuncEnv:   os.Getenv,
+		genTemplateFuncEnvOr: genTemplateEnvOr,
+		// genTemplateFuncGetOr: genTemplateGetOr,
+		// genTemplateFuncGet:   genTemplateGet,
+	}))
+)

@@ -77,12 +77,12 @@ func NodeAsStructuredMap(n *N) map[string]any {
 		}
 		if d, ok := r[key.Table]; ok {
 			if dv, ok := d.(map[string]any); ok {
-				dv[key.Column] = v
+				dv[key.Column] = value
 				continue
 			}
 		}
 		r[key.Table] = map[string]any{
-			key.Column: v,
+			key.Column: value,
 		}
 	}
 	return r

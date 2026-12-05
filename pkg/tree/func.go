@@ -1,6 +1,8 @@
 package tree
 
 import (
+	"fmt"
+
 	. "github.com/berquerant/ndql/pkg/parse"
 )
 
@@ -286,10 +288,23 @@ func init() {
 	}
 }
 
+var unsafeFuncs = map[string]bool{
+	FuncSh:      true,
+	FuncLua:     true,
+	FuncEnv:     true,
+	FuncEnvOr:   true,
+	FuncAbsPath: true,
+	FuncSleep:   true,
+}
+
 func (v TreeVisitor) visitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
-	handler, ok := funcCallHandlers[n.LowerName()]
+	name := n.LowerName()
+	handler, ok := funcCallHandlers[name]
 	if !ok {
 		return nil, ErrNotImplemented
+	}
+	if !v.opts.Unsafe && unsafeFuncs[name] {
+		return nil, fmt.Errorf("%w: %s is disabled in safe mode (use --unsafe to allow)", ErrUnsafeOperation, name)
 	}
 	return handler(v, n.Args)
 }

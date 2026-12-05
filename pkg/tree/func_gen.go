@@ -3,12 +3,14 @@ package tree
 import (
 	"errors"
 	"fmt"
+	"log/slog"
+	"strings"
+
 	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/logx"
 	"github.com/berquerant/ndql/pkg/node"
 	. "github.com/berquerant/ndql/pkg/parse"
-	"log/slog"
 )
 
 func (TreeVisitor) assertFuncCallArgLen(args []ExprNode, minLen, maxLen int) error {
@@ -183,6 +185,9 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: readFileOrString requires String: %v", ErrInvalidArgument, d)
 	}
+	if !v.opts.Unsafe && strings.HasPrefix(s.Raw(), "@") {
+		return nil, fmt.Errorf("%w: @file source in query is disabled in safe mode (use --unsafe to allow)", ErrUnsafeOperation)
+	}
 	src, err := iox.NewFileOrStringSource(s.Raw())
 	if err != nil {
 		return nil, fmt.Errorf("%w: readFileOrString failed to read", errors.Join(ErrInvalidArgument, err))
@@ -209,7 +214,7 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 //
 // The following variables are predefined:
 //
-// - e: Environment variables, equivalent to [os.Environ](https://pkg.go.dev/os#Environ).
+// - e: Environment variables, equivalent to [os.Environ](https://pkg.go.dev/os#Environ) (empty map in safe mode; requires `--unsafe`).
 // - n: The current node.
 //
 // For example, the following expression determines if the size attribute is less than 1000 and stores the result in the small attribute:
@@ -218,21 +223,21 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 // expr("\"small=\" + string(n.size < 1000)")
 // ```
 //
-// If `@file` is specified as expression, the contents of the file will be used.
+// If `@file` is specified as expression, the contents of the file will be used (requires `--unsafe`).
 func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
 	return v.newGeneratorFunction(args, FuncExpr, 1, 1, func(x ...ND) (GenTemplate, error) {
 		b, err := v.readFileOrString(x[0])
 		if err != nil {
 			return nil, fmt.Errorf("%w: failed to create expr template", err)
 		}
-		return NewExprGenTemplate(string(b)), nil
+		return NewExprGenTemplate(string(b), WithUnsafe(v.opts.Unsafe)), nil
 	})
 }
 
 // @title lua(script: String, entrypoint: String) -> []Node
 // @path syntax.functions.lua
 // @document
-// This is one of the available generators.
+// This is one of the available generators (requires `--unsafe`).
 // It generates nodes by executing Lua scripts.
 //
 // The entrypoint must specify a function predefined within the script
@@ -266,6 +271,7 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // @document
 // This is one of the available generators.
 // It greps the file pointed to by the path attribute using a specified pattern, then applies the captured strings to a template.
+// In safe mode (default), file reads are confined to the target `PATH` root via `os.Root`, and `grep` is disabled when no root is present (e.g., `--index` or `@stdin`; use `--unsafe` to allow).
 //
 // For example, the following expression roughly extracts Go function definitions and stores the function names in the func attribute:
 //
@@ -273,6 +279,9 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // grep("func (?P<name>[^(]+)", "func=$name")
 // ```
 func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
+	if !v.opts.Unsafe && v.opts.ContentCache == nil {
+		return nil, fmt.Errorf("%w: grep requires a confined root path in safe mode (use --unsafe to allow)", ErrUnsafeOperation)
+	}
 	return v.newGeneratorFunction(args, FuncGrep, 2, 2, func(x ...ND) (GenTemplate, error) {
 		expr, ok := x[0].AsOp().String()
 		if !ok {
@@ -282,14 +291,14 @@ func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
 		if !ok {
 			return nil, fmt.Errorf("%w: grep template requires tmpl", ErrInvalidArgument)
 		}
-		return NewRegexpGenTemplate(expr.Raw(), tmpl.Raw()), nil
+		return NewRegexpGenTemplate(expr.Raw(), tmpl.Raw(), WithUnsafe(v.opts.Unsafe), WithContentCache(v.opts.ContentCache)), nil
 	})
 }
 
 // @title sh(script: String) -> []Node
 // @path syntax.functions.sh
 // @document
-// This is one of the available generators.
+// This is one of the available generators (requires `--unsafe`).
 // It generates nodes by executing bash scripts.
 //
 // Environment variables are available directly within the script.
@@ -322,7 +331,7 @@ func (v TreeVisitor) funcCallSh(args []ExprNode) (NFunction, error) {
 // It generates nodes using [text/template](https://pkg.go.dev/text/template).
 // The current node is passed as the data for the template.
 //
-// Additionally, the following functions are predefined:
+// Additionally, the following functions are predefined (requires `--unsafe`):
 //
 // - env: Wrapper for [os.Getenv](https://pkg.go.dev/os#Getenv).
 // - envor: Similar to [os.Getenv](https://pkg.go.dev/os#Getenv), but allows a default value as the second argument. It returns the default value if os.Getenv returns an empty string.
@@ -330,17 +339,17 @@ func (v TreeVisitor) funcCallSh(args []ExprNode) (NFunction, error) {
 // For example, the following expression sets the type attribute to "dir" if the is_dir attribute is true, and "file" otherwise:
 //
 // ```
-// tmpl("type={{if .is_dir}}dir{{else}}file{{end}}")'
+// tmpl("type={{if .is_dir}}dir{{else}}file{{end}}")
 // ```
 //
-// If `@file` is specified as template, the contents of the file will be used.
+// If `@file` is specified as template, the contents of the file will be used (requires `--unsafe`).
 func (v TreeVisitor) funcCallTmpl(args []ExprNode) (NFunction, error) {
 	return v.newGeneratorFunction(args, FuncTmpl, 1, 1, func(x ...ND) (GenTemplate, error) {
 		b, err := v.readFileOrString(x[0])
 		if err != nil {
 			return nil, fmt.Errorf("%w: failed to create tmpl template", err)
 		}
-		return NewStringGenTemplate(string(b)), nil
+		return NewStringGenTemplate(string(b), WithUnsafe(v.opts.Unsafe)), nil
 	})
 }
 

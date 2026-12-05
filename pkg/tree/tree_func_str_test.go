@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/berquerant/ndql/pkg/node"
+	"github.com/berquerant/ndql/pkg/tree"
 	"github.com/berquerant/ndql/pkg/util"
 )
 
@@ -294,6 +295,7 @@ func TestAsIterMisc(t *testing.T) {
 				},
 			}),
 			query: `select sleep(k1) as k1`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.Int(0),
@@ -311,6 +313,7 @@ func TestAsIterMisc(t *testing.T) {
 				},
 			}),
 			query: `select envor(k1, 1) as k1, env(k1) as k2`,
+			opts:  []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String(testEnvValue),
@@ -334,6 +337,7 @@ basename(k1) as k2,
 extension(k1) as k3,
 abspath(k1) as k4,
 relpath(k1, "/root") as k5`,
+			opts: []tree.Option{tree.WithUnsafe(true)},
 			want: newNodes([]map[string]node.Data{
 				{
 					"k1": node.String("/root/sub"),

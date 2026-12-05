@@ -20,6 +20,7 @@ type asIterCase struct {
 	query string
 	want  []*tree.N
 	err   error
+	opts  []tree.Option
 }
 
 func runAsIterCases(t *testing.T, cases []asIterCase) {
@@ -30,7 +31,7 @@ func runAsIterCases(t *testing.T, cases []asIterCase) {
 			if !assert.Nil(t, err, "query syntax: %s", errorx.AsString(err)) {
 				return
 			}
-			it, err := tree.AsIter(context.TODO(), slices.Values(tc.data), r.Nodes[0])
+			it, err := tree.AsIter(context.TODO(), slices.Values(tc.data), r.Nodes[0], tc.opts...)
 			if tc.err != nil {
 				assert.ErrorIs(t, err, tc.err, errorx.AsString(err))
 				return

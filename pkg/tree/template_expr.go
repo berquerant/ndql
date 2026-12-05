@@ -23,12 +23,15 @@ import (
 // - n: node
 
 type ExprGenTemplate struct {
-	expr string
+	expr   string
+	unsafe bool
 }
 
-func NewExprGenTemplate(expr string) *ExprGenTemplate {
+func NewExprGenTemplate(expr string, opts ...Option) *ExprGenTemplate {
+	o := newOptions(opts...)
 	return &ExprGenTemplate{
-		expr: expr,
+		expr:   expr,
+		unsafe: o.Unsafe,
 	}
 }
 
@@ -55,8 +58,12 @@ func (g ExprGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 }
 
 func (g ExprGenTemplate) newEnv(n *N) map[string]any {
+	env := make(map[string]any)
+	if g.unsafe {
+		env = g.environAsMap()
+	}
 	return map[string]any{
-		exprGenTemplateEnvKey:  g.environAsMap(),
+		exprGenTemplateEnvKey:  env,
 		exprGenTemplateNodeKey: NodeAsStructuredMap(n),
 	}
 }
