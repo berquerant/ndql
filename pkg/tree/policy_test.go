@@ -7,7 +7,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
+	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/berquerant/ndql/pkg/node"
+	"github.com/berquerant/ndql/pkg/parse"
 	"github.com/berquerant/ndql/pkg/tree"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,11 +37,11 @@ func TestParsePolicy(t *testing.T) {
 	t.Run("parses per-function allowlist", func(t *testing.T) {
 		p, err := tree.ParsePolicy([]string{"func:Sleep", "func:abspath", "func:dir"})
 		require.NoError(t, err)
-		assert.True(t, p.AllowFunc("sleep"))
-		assert.True(t, p.AllowFunc("abspath"))
-		assert.True(t, p.AllowFunc("dir"))
-		assert.False(t, p.AllowFunc("env"))
-		assert.False(t, p.AllowFunc("sh"))
+		assert.True(t, tree.AllowFunc(p, "sleep"))
+		assert.True(t, tree.AllowFunc(p, "abspath"))
+		assert.True(t, tree.AllowFunc(p, "dir"))
+		assert.False(t, tree.AllowFunc(p, "env"))
+		assert.False(t, tree.AllowFunc(p, "sh"))
 		assert.False(t, p.AllowFS())
 		assert.False(t, p.AllowDelay())
 	})
@@ -207,5 +210,40 @@ func TestPerFunctionAllowlist(t *testing.T) {
 				err:   tree.ErrUnsafeOperation,
 			},
 		})
+	})
+
+	t.Run("Content.DenyRead blocks grep even with ContentCache", func(t *testing.T) {
+		p := capabilities.ProfileMCPReadOnly()
+		w, err := iox.NewRootPathWalker(t.TempDir())
+		require.NoError(t, err)
+		defer func() {
+			_ = w.Close()
+		}()
+		runAsIterCases(t, []asIterCase{
+			{
+				title: "grep blocked by Content.DenyRead",
+				query: `select grep("a", "k=1")`,
+				opts:  []tree.Option{tree.WithPolicy(p), tree.WithContentCache(w.ContentCache())},
+				err:   tree.ErrUnsafeOperation,
+			},
+		})
+	})
+
+	t.Run("Limits.MaxFanoutPerRow stops excessive fanout in AsChan", func(t *testing.T) {
+		p := capabilities.Policy{
+			Limits: capabilities.LimitPolicy{MaxFanoutPerRow: 1},
+		}
+		parsed, err := parse.NewSQLParser().Parse(`select tmpl("k=1\nk=2")`)
+		require.NoError(t, err)
+		data := newNodes([]map[string]node.Data{{"x": node.Int(1)}})
+		recvC := make(chan *tree.N, 10)
+		err = tree.AsChan(context.Background(), func(yield func(*tree.N) bool) {
+			for _, d := range data {
+				if !yield(d) {
+					return
+				}
+			}
+		}, parsed.Nodes[0], 1, recvC, tree.WithPolicy(p))
+		assert.ErrorIs(t, err, capabilities.ErrLimitExceeded)
 	})
 }

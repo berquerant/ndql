@@ -47,29 +47,38 @@ Usage:
   ndql query QUERY [PATH] [flags]
 
 Flags:
-      --allow stringArray   allow capabilities in safe mode (fs, env, exec, delay, all, or func:<name>)
-  -c, --concurrency uint    maximum number of goroutines to process query, 0 means 1
-      --debug               enable debug logs
-  -h, --help                help for query
-  -i, --index string        index source; exclusive with paths
-  -q, --quiet               quiet logs except errors
-      --raw                 enable raw output
-      --root string         confine filesystem walking, stat, and grep to the specified directory
-      --trace               enable trace logs
-      --unsafe              disable safe mode restrictions (equivalent to --allow all)
-  -v, --verbose             enable verbose output
+      --allow stringArray          allow capabilities in safe mode (fs, env, exec, delay, hidden, symlinks, sensitive, all, or func:<name>)
+  -c, --concurrency uint           maximum number of goroutines to process query, 0 means 1
+      --debug                      enable debug logs
+  -h, --help                       help for query
+  -i, --index string               index source; exclusive with paths
+      --max-depth int              maximum directory traversal depth (0 means unlimited)
+      --max-file-size int          maximum readable file size in bytes for grep (0 means safe-mode default, <0 means unlimited)
+      --max-rows int               maximum number of output rows (0 means unlimited)
+      --path-exclude stringArray   denylist regex for root-relative paths; overrides path-include (repeatable)
+      --path-include stringArray   allowlist regex for root-relative paths (repeatable)
+  -q, --quiet                      quiet logs except errors
+      --raw                        enable raw output
+      --root string                confine filesystem walking, stat, and grep to the specified directory
+      --timeout duration           maximum execution duration (0 means unlimited)
+      --trace                      enable trace logs
+      --unsafe                     disable safe mode restrictions (equivalent to --allow all)
+  -v, --verbose                    enable verbose output
 ```
 
 ## Safe Mode (Default)
 
-By default, `ndql` runs in **safe mode** to prevent side effects and unintended information access:
+By default, `ndql` runs in **safe mode** (centralized in `pkg/capabilities`) to prevent side effects and unintended information access:
 
 - Disabled functions: `sh`, `lua`, `env`, `envor`, `abspath`, `sleep`.
 - Disabled query `@file` loading in generators (`tmpl`, `expr`, `sh`, `lua`).
 - `tmpl` omits `env`/`envor` and `expr` receives an empty environment map `e`.
-- Filesystem walking and `grep` are confined to the target `PATH` root (or `--root DIR`) via `os.Root`, blocking `..` traversal, forged `path` values, and symlinks escaping the root. Without `--root`, `grep` is disabled for rootless sources (`--index`, `@stdin`, `@FILE`), and `@stdin`/`@FILE` path lists skip host `os.Stat`.
+- Filesystem walking and `grep` are confined to the target `PATH` root (or `--root DIR`) via `os.Root`, blocking `..` traversal, forged `path` values, and symlinks (both escaping and in-root symlinks are skipped by default). Without `--root`, `grep` is disabled for rootless sources (`--index`, `@stdin`, `@FILE`), and `@stdin`/`@FILE` path lists skip host `os.Stat`.
+- Dot-prefixed hidden files and directories (e.g., `.git`, `.env`, `.ssh`) and the minimal built-in sensitive-file denylist (`pkg/capabilities/sensitive_patterns.json`, e.g., `*.pem`, `*.key`, `id_rsa`, `credentials.json`) are excluded by default in **both** filesystem walkers and `grep` content reads.
+- `grep` reads regular files only and enforces a 10 MiB per-file limit in safe mode (configurable via `--max-file-size`).
 
 Use `--root DIR` to safely enable confined `stat` and `grep` for `@stdin`/`@FILE` path lists (and confined `grep` for `--index` pipelines) without lifting safe mode.
+Use `--path-include <regex>` and `--path-exclude <regex>` (evaluated against canonical root-relative POSIX paths, with exclude taking precedence) to explicitly constrain search targets, and `--max-depth`, `--max-file-size`, `--max-rows`, and `--timeout` to bound resource usage.
 
 To selectively permit restricted operations, pass `--allow` (comma-separated or repeatable) with coarse-grained capabilities or per-function overrides:
 
@@ -77,6 +86,9 @@ To selectively permit restricted operations, pass `--allow` (comma-separated or 
 - `env`: `env`, `envor`, `tmpl` `env`/`envor`, and `expr` environment map `e`.
 - `exec`: `sh` and `lua` (note: executing shell/Lua grants arbitrary host access and side effects).
 - `delay`: `sleep`.
+- `hidden`: include dot-prefixed hidden files and directories (sensitive-file denylist still applies unless `sensitive` is also allowed).
+- `symlinks`: follow in-root symlinks (resolved targets are still validated against root confinement and path policies).
+- `sensitive`: lift the minimal built-in JSON sensitive-file denylist (`pkg/capabilities/sensitive_patterns.json`).
 - `func:<name>`: lift only the function-level block for a specific SQL function (e.g., `--allow func:sleep`, `--allow func:abspath`, `--allow func:env`) without bypassing `os.Root` confinement, `@file` restrictions, or `tmpl`/`expr` environment injection.
 - `all` (or `--unsafe`): lift all safe mode restrictions.
 

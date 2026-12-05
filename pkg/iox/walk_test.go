@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -42,6 +43,7 @@ func TestRootPathWalkerDirAndSymlinks(t *testing.T) {
 	// Symlink inside root pointing outside root.
 	require.NoError(t, os.Symlink(secretFile, filepath.Join(rootDir, "escape_link.txt")))
 
+	// Default safe mode blocks all symlinks (including in-root symlinks).
 	w, err := iox.NewRootPathWalker(rootDir)
 	require.NoError(t, err)
 	defer func() {
@@ -54,8 +56,23 @@ func TestRootPathWalkerDirAndSymlinks(t *testing.T) {
 	}
 	assert.Contains(t, paths, rootDir)
 	assert.Contains(t, paths, insideFile)
-	assert.Contains(t, paths, filepath.Join(rootDir, "good_link.txt"))
+	assert.NotContains(t, paths, filepath.Join(rootDir, "good_link.txt"))
 	assert.NotContains(t, paths, filepath.Join(rootDir, "escape_link.txt"))
+
+	// With CapSymlinks, in-root symlinks to allowed files are followed, while escaping symlinks stay blocked.
+	wSym, err := iox.NewRootPathWalker(rootDir, iox.WithPolicy(capabilities.Policy{Caps: capabilities.CapSymlinks}))
+	require.NoError(t, err)
+	defer func() {
+		_ = wSym.Close()
+	}()
+
+	var symPaths []string
+	for e := range wSym.Walk() {
+		symPaths = append(symPaths, e.Path)
+	}
+	assert.Contains(t, symPaths, insideFile)
+	assert.Contains(t, symPaths, filepath.Join(rootDir, "good_link.txt"))
+	assert.NotContains(t, symPaths, filepath.Join(rootDir, "escape_link.txt"))
 }
 
 func TestRootPathWalkerSingleFile(t *testing.T) {
@@ -145,7 +162,7 @@ func TestRootReaderWalker(t *testing.T) {
 		"",
 	}, "\n") + "\n"
 
-	w := iox.NewRootReaderWalker(strings.NewReader(input), root, cleanDir)
+	w := iox.NewRootReaderWalker(strings.NewReader(input), root, cleanDir, iox.WithPolicy(capabilities.Policy{Caps: capabilities.CapSymlinks}))
 	var entries []*iox.WalkerEntry
 	for e := range w.Walk() {
 		entries = append(entries, e)
@@ -161,6 +178,79 @@ func TestRootReaderWalker(t *testing.T) {
 
 	assert.Equal(t, filepath.Join(rootDir, "good_link.txt"), entries[2].Path)
 	assert.Equal(t, int64(5), entries[2].Size)
+}
+
+func TestRootPathWalkerCapabilitiesFiltering(t *testing.T) {
+	rootDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(rootDir, ".git"), 0755))
+	require.NoError(t, os.MkdirAll(filepath.Join(rootDir, "src", "deep", "nested"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, ".git", "config"), []byte("git"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, ".env"), []byte("SECRET=1"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "server.pem"), []byte("KEY"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "src", "main.go"), []byte("package main"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "src", "main_test.go"), []byte("package main"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "src", "deep", "nested", "leaf.go"), []byte("package nested"), 0644))
+	require.NoError(t, os.Symlink(".env", filepath.Join(rootDir, "public_link.txt")))
+
+	t.Run("default safe mode excludes hidden, sensitive, and symlinks", func(t *testing.T) {
+		p := capabilities.Policy{
+			Path: capabilities.PathPolicy{EmitRelativePaths: true},
+		}
+		w, err := iox.NewRootPathWalker(rootDir, iox.WithPolicy(p))
+		require.NoError(t, err)
+		defer func() { _ = w.Close() }()
+
+		var paths []string
+		for e := range w.Walk() {
+			paths = append(paths, e.Path)
+		}
+		assert.Contains(t, paths, "src/main.go")
+		assert.NotContains(t, paths, ".git")
+		assert.NotContains(t, paths, ".git/config")
+		assert.NotContains(t, paths, ".env")
+		assert.NotContains(t, paths, "server.pem")
+		assert.NotContains(t, paths, "public_link.txt")
+	})
+
+	t.Run("symlink pointing to hidden/sensitive target is blocked even with CapSymlinks", func(t *testing.T) {
+		p := capabilities.Policy{
+			Caps: capabilities.CapSymlinks,
+			Path: capabilities.PathPolicy{EmitRelativePaths: true},
+		}
+		w, err := iox.NewRootPathWalker(rootDir, iox.WithPolicy(p))
+		require.NoError(t, err)
+		defer func() { _ = w.Close() }()
+
+		var paths []string
+		for e := range w.Walk() {
+			paths = append(paths, e.Path)
+		}
+		assert.NotContains(t, paths, "public_link.txt")
+	})
+
+	t.Run("path include/exclude and max depth", func(t *testing.T) {
+		p := capabilities.Policy{
+			Path: capabilities.PathPolicy{
+				IncludePatterns:   []string{`^src/.*\.go$`},
+				ExcludePatterns:   []string{`_test\.go$`},
+				EmitRelativePaths: true,
+			},
+			Limits: capabilities.LimitPolicy{
+				MaxDepth: 2,
+			},
+		}
+		w, err := iox.NewRootPathWalker(rootDir, iox.WithPolicy(p))
+		require.NoError(t, err)
+		defer func() { _ = w.Close() }()
+
+		var paths []string
+		for e := range w.Walk() {
+			if !e.IsDir {
+				paths = append(paths, e.Path)
+			}
+		}
+		assert.Equal(t, []string{"src/main.go"}, paths)
+	})
 }
 
 func TestRootPathWalkerWithRoot(t *testing.T) {

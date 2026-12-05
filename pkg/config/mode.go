@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/iox"
-	"github.com/berquerant/ndql/pkg/tree"
 )
 
 var ErrUnknownMode = errors.New("UnknownMode")
@@ -69,12 +69,12 @@ func (c *Config) SetupSources() error {
 	return nil
 }
 
-func (c Config) newSources(args []string, policy tree.Policy) (*Sources, error) {
+func (c Config) newSources(args []string, policy capabilities.Policy) (*Sources, error) {
 	switch c.Mode {
 	case ModeVersion:
 		return nil, ErrNoSources
 	case ModeDryrun:
-		return c.newDryrunSources(args)
+		return c.newDryrunSources(args, policy)
 	case ModeList:
 		return c.newListSources(args, policy)
 	case ModeQuery:
@@ -84,11 +84,11 @@ func (c Config) newSources(args []string, policy tree.Policy) (*Sources, error) 
 	}
 }
 
-func (c Config) newDryrunSources(args []string) (*Sources, error) {
+func (c Config) newDryrunSources(args []string, policy capabilities.Policy) (*Sources, error) {
 	switch len(args) {
 	case 1:
 		querySource := args[0]
-		query, err := NewQuerySource(querySource)
+		query, err := NewQuerySourceWithPolicy(querySource, policy)
 		if err != nil {
 			return nil, err
 		}
@@ -100,15 +100,15 @@ func (c Config) newDryrunSources(args []string) (*Sources, error) {
 	}
 }
 
-func (c Config) openPathSource(pathSource string, policy tree.Policy) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
+func (c Config) openPathSource(pathSource string, policy capabilities.Policy) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
 	if c.Root != "" {
-		return NewRootedPathSource(pathSource, c.Root)
+		return NewRootedPathSourceWithPolicy(pathSource, c.Root, policy)
 	}
-	walker, path, err := NewPathSource(pathSource, policy.AllowFS())
+	walker, path, err := NewPathSourceWithPolicy(pathSource, policy)
 	return walker, path, nil, nil, err
 }
 
-func (c Config) newListSources(args []string, policy tree.Policy) (*Sources, error) {
+func (c Config) newListSources(args []string, policy capabilities.Policy) (*Sources, error) {
 	switch len(args) {
 	case 1:
 		walker, path, root, cache, err := c.openPathSource(args[0], policy)
@@ -126,19 +126,22 @@ func (c Config) newListSources(args []string, policy tree.Policy) (*Sources, err
 	}
 }
 
-func (c Config) newQuerySources(args []string, policy tree.Policy) (*Sources, error) {
+func (c Config) newQuerySources(args []string, policy capabilities.Policy) (*Sources, error) {
 	switch len(args) {
 	case 1:
 		if c.Index == "" {
 			return nil, fmt.Errorf("%w: no path no index", ErrInvalidSource)
 		}
-		query, err := NewQuerySource(args[0])
+		if policy.Source.DenyIndexSource {
+			return nil, fmt.Errorf("%w: --index source is disabled by policy", capabilities.ErrCapabilityDenied)
+		}
+		query, err := NewQuerySourceWithPolicy(args[0], policy)
 		if err != nil {
 			return nil, err
 		}
 
 		slog.Debug("Use index", slog.String("source", c.Index))
-		index, err := NewSource(c.Index)
+		index, err := NewSourceWithPolicy(c.Index, policy)
 		if err != nil {
 			_ = query.AsReadCloser().Close()
 			return nil, err
@@ -155,7 +158,7 @@ func (c Config) newQuerySources(args []string, policy tree.Policy) (*Sources, er
 				_ = index.AsReadCloser().Close()
 				return nil, fmt.Errorf("%w: invalid root", err)
 			}
-			cache = iox.NewRootFileContentCache(root, cleanDir, "")
+			cache = iox.NewRootFileContentCache(root, cleanDir, "", iox.WithPolicy(policy))
 		}
 		return &Sources{
 			Query:     query,
@@ -167,7 +170,7 @@ func (c Config) newQuerySources(args []string, policy tree.Policy) (*Sources, er
 		if c.Index != "" {
 			return nil, fmt.Errorf("%w: index is exclusive with path", ErrInvalidSource)
 		}
-		query, err := NewQuerySource(args[0])
+		query, err := NewQuerySourceWithPolicy(args[0], policy)
 		if err != nil {
 			return nil, err
 		}

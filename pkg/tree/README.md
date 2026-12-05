@@ -8,7 +8,7 @@ Core query execution engine that compiles `pkg/parse` SQL ASTs into composable `
 |---|---|
 | `doc.go` | Package comment for `go doc`. |
 | `tree.go` | Public entry points `AsIter` (sequential `iter.Seq[*N]`) and `AsChan` (worker-pool concurrent execution with `errgroup`), accepting `...Option`. |
-| `policy.go` | `Capability` (`CapFS`, `CapEnv`, `CapExec`, `CapDelay`, `CapAll`), `Policy`, `ParsePolicy`, `Options`, `Option`, `WithPolicy`, `WithCapabilities`, `WithUnsafe`, and `WithContentCache` controlling safe mode (enabled by default). |
+| `policy.go` | Type/constant aliases to `pkg/capabilities` (`Capability`, `Policy`, `Cap*`), `AllowFunc`, `ParsePolicy`, `Options`, `Option`, `WithPolicy`, `WithCapabilities`, `WithUnsafe`, and `WithContentCache` controlling safe mode (enabled by default). |
 | `visitor.go` | `TreeVisitor` (`NewTreeVisitor`, `Visit`, `VisitSelectStmt`, `VisitFieldList`) compiling AST nodes into `NFunction` (`iterx.Function[*node.Node]`). |
 | `from.go`, `where.go` | `FROM` subquery evaluation (`VisitFromClause`) and `WHERE` predicate filtering (`VisitWhere`, returning `ErrIgnore` for non-matching rows). |
 | `expr.go`, `binary_operation_expr.go`, `unary_operation_expr.go`, `pattern_expr.go`, `case.go`, `value.go` | Expression evaluators for literals, column lookups, unary/binary operators, `IS NULL`/`IS TRUE`/`IS FALSE`, `BETWEEN`, `IN`, `LIKE`, `REGEXP`, `CASE`, and `ValueContainer` transport. |

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/logx"
 	. "github.com/berquerant/ndql/pkg/parse"
 	"golang.org/x/sync/errgroup"
@@ -63,7 +64,7 @@ func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC cha
 						logx.Trace("ignore node", logx.Err(err))
 						continue
 					}
-					if errors.Is(err, ErrUnsafeOperation) {
+					if errors.Is(err, ErrUnsafeOperation) || errors.Is(err, capabilities.ErrLimitExceeded) {
 						return err
 					}
 					if err != nil {
@@ -74,8 +75,7 @@ func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC cha
 						select {
 						case <-eCtx.Done():
 							return eCtx.Err()
-						default:
-							recvC <- r
+						case recvC <- r:
 						}
 					}
 				}

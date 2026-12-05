@@ -3,8 +3,12 @@ package iox
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
+
+	"github.com/berquerant/ndql/pkg/capabilities"
 )
 
 var ErrInvalidRoot = errors.New("InvalidRoot")
@@ -63,4 +67,125 @@ func resolveRootRel(baseDir, absBaseDir, rawPath string) (string, bool) {
 		return cleanRaw, true
 	}
 	return "", false
+}
+
+// validateRootPathComponents inspects every path prefix of rel inside root via Lstat,
+// enforcing symlink policy, ancestor directory policy, and leaf policy.
+// It returns (resolvedInfo, leafLstatInfo, ok).
+func validateRootPathComponents(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, fs.FileInfo, bool) {
+	if matcher == nil {
+		return nil, nil, false
+	}
+	canonical := capabilities.CanonicalRelPath(rel)
+	if canonical == "." {
+		info, err := root.Stat(".")
+		if err != nil {
+			return nil, nil, false
+		}
+		return info, info, true
+	}
+	parts := strings.Split(canonical, "/")
+	var (
+		hadSymlink bool
+		leafLstat  fs.FileInfo
+	)
+	for i := range parts {
+		pref := strings.Join(parts[:i+1], "/")
+		nativePref := filepath.FromSlash(pref)
+		st, err := root.Lstat(nativePref)
+		if err != nil {
+			return nil, nil, false
+		}
+		if st.Mode()&fs.ModeSymlink != 0 {
+			if !matcher.FollowSymlinks() {
+				return nil, nil, false
+			}
+			hadSymlink = true
+		}
+		if i < len(parts)-1 {
+			if !matcher.AllowDir(pref) {
+				return nil, nil, false
+			}
+			continue
+		}
+		leafLstat = st
+	}
+	if hadSymlink {
+		resolved, ok := checkSymlinkTarget(root, absBaseDir, rel, matcher)
+		if !ok {
+			return nil, nil, false
+		}
+		if !allowByKind(matcher, canonical, resolved.IsDir()) {
+			return nil, nil, false
+		}
+		return resolved, leafLstat, true
+	}
+	if !allowByKind(matcher, canonical, leafLstat.IsDir()) {
+		return nil, nil, false
+	}
+	return leafLstat, leafLstat, true
+}
+
+func allowByKind(matcher *capabilities.PathMatcher, canonical string, isDir bool) bool {
+	if isDir {
+		return matcher.AllowDir(canonical)
+	}
+	return matcher.AllowFile(canonical)
+}
+
+func checkSymlinkTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, bool) {
+	if !matcher.FollowSymlinks() || absBaseDir == "" {
+		return nil, false
+	}
+	info, err := root.Stat(rel)
+	if err != nil {
+		return nil, false
+	}
+	realBase, err := filepath.EvalSymlinks(absBaseDir)
+	if err != nil {
+		return nil, false
+	}
+	realTarget, err := filepath.EvalSymlinks(filepath.Join(absBaseDir, rel))
+	if err != nil {
+		return nil, false
+	}
+	targetRel, err := filepath.Rel(realBase, realTarget)
+	if err != nil || !filepath.IsLocal(targetRel) {
+		return nil, false
+	}
+	if !allowByKind(matcher, capabilities.CanonicalRelPath(targetRel), info.IsDir()) {
+		return nil, false
+	}
+	return info, true
+}
+
+func formatRootPath(baseDir, nativeRel string, emitRelative bool) string {
+	if emitRelative {
+		return capabilities.CanonicalRelPath(nativeRel)
+	}
+	return filepath.Join(baseDir, nativeRel)
+}
+
+func relDepth(start, rel string) int {
+	if rel == start || rel == "." {
+		return 0
+	}
+	trimmed := rel
+	if start != "." && strings.HasPrefix(rel, start+"/") {
+		trimmed = strings.TrimPrefix(rel, start+"/")
+	}
+	if trimmed == "" || trimmed == "." {
+		return 0
+	}
+	return strings.Count(trimmed, "/") + 1
+}
+
+// rootlessRelPath converts an arbitrary path into a slash-normalized relative form
+// for PathMatcher checks in rootless walkers/caches while preserving ".." rejection.
+func rootlessRelPath(rawPath string) string {
+	cleaned := filepath.ToSlash(filepath.Clean(rawPath))
+	if strings.HasPrefix(cleaned, "/") {
+		return strings.TrimLeft(cleaned, "/")
+	}
+	return cleaned
 }

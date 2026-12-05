@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/berquerant/ndql/pkg/iterx"
 	"github.com/berquerant/ndql/pkg/logx"
@@ -140,6 +141,9 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 					z := node.New()
 					z.Map = y
 					r = append(r, z)
+					if err := v.checkFanoutLimit(len(r)); err != nil {
+						return nil, err
+					}
 				}
 			}
 			return r, nil
@@ -166,6 +170,9 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 			if err != nil {
 				return nil, fmt.Errorf("%w: generator function failed to generate", err)
 			}
+			if err := v.checkFanoutLimit(len(rv)); err != nil {
+				return nil, err
+			}
 			r := make([]*N, len(rv))
 			for i, d := range rv {
 				y := x.Clone()
@@ -179,13 +186,20 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 	}
 }
 
+func (v TreeVisitor) checkFanoutLimit(count int) error {
+	if limit := v.opts.Policy.Limits.MaxFanoutPerRow; limit > 0 && count > limit {
+		return fmt.Errorf("%w: fanout %d exceeds max_fanout_per_row %d", capabilities.ErrLimitExceeded, count, limit)
+	}
+	return nil
+}
+
 // @file: read the file, otherwise use the string as it is.
 func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 	s, ok := d.AsOp().String()
 	if !ok {
 		return nil, fmt.Errorf("%w: readFileOrString requires String: %v", ErrInvalidArgument, d)
 	}
-	if !v.opts.Policy.AllowFS() && strings.HasPrefix(s.Raw(), "@") {
+	if (!v.opts.Policy.AllowFS() || v.opts.Policy.Source.DenyAtFileSource) && strings.HasPrefix(s.Raw(), "@") {
 		return nil, fmt.Errorf("%w: @file source in query is disabled in safe mode (use --allow fs or --unsafe)", ErrUnsafeOperation)
 	}
 	src, err := iox.NewFileOrStringSource(s.Raw())
@@ -272,6 +286,7 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // This is one of the available generators.
 // It greps the file pointed to by the path attribute using a specified pattern, then applies the captured strings to a template.
 // In safe mode (default), file reads are confined to the target `PATH` root or `--root DIR` via `os.Root`, and `grep` is disabled when no root is present (e.g., `--index` or `@stdin` without `--root`; use `--root DIR`, `--allow fs`, or `--unsafe`).
+// Safe mode also enforces `pkg/capabilities` path and content guards on every read: dot-prefixed hidden files (`--allow hidden`), embedded sensitive-file patterns (`--allow sensitive`), `--path-include`/`--path-exclude` regexes, symlinks (`--allow symlinks`), non-regular files (e.g., FIFOs), and a 10 MiB per-file limit (`--max-file-size`) are rejected even if the `path` column is forged in a subquery.
 //
 // For example, the following expression roughly extracts Go function definitions and stores the function names in the func attribute:
 //
@@ -279,6 +294,9 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // grep("func (?P<name>[^(]+)", "func=$name")
 // ```
 func (v TreeVisitor) funcCallGrep(args []ExprNode) (NFunction, error) {
+	if v.opts.Policy.Content.DenyRead {
+		return nil, fmt.Errorf("%w: grep is disabled by content policy", ErrUnsafeOperation)
+	}
 	if !v.opts.Policy.AllowFS() && v.opts.ContentCache == nil {
 		return nil, fmt.Errorf("%w: grep requires --root DIR, --allow fs, or --unsafe", ErrUnsafeOperation)
 	}

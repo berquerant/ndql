@@ -310,7 +310,7 @@ func (v TreeVisitor) visitFuncCallExpr(n *FuncCallExpr) (NFunction, error) {
 	if !ok {
 		return nil, ErrNotImplemented
 	}
-	if !v.opts.Policy.AllowFunc(name) {
+	if !AllowFunc(v.opts.Policy, name) {
 		req := funcRequiredCaps[name]
 		return nil, fmt.Errorf("%w: %s is disabled in safe mode (use --allow %s, --allow func:%s, or --unsafe)", ErrUnsafeOperation, name, req.String(), name)
 	}
