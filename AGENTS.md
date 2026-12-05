@@ -182,6 +182,13 @@ mise run check-licenses    # verify headers are present and NOTICE is up-to-date
 
 ---
 
+## Package Documentation Guidelines
+
+- Every package under `pkg/` must have a dedicated `doc.go` file containing **only** the Go package comment (`// Package <name> ...` and `package <name>`). Do not place implementation code in `doc.go`.
+- Every package under `pkg/` must have a `README.md` documenting its file layout, key types/APIs, usage examples, and test commands (following `pkg/parse/README.md`).
+
+---
+
 ## Testing Guidelines
 
 - Tests live alongside their packages (e.g. `pkg/tree/func_test.go`).
