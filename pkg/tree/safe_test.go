@@ -189,6 +189,30 @@ func TestSafeModeGrepConfinement(t *testing.T) {
 		})
 	})
 
+	t.Run("grep blocks AS path forgery to hidden or sensitive file inside root", func(t *testing.T) {
+		dotEnv := filepath.Join(rootDir, ".env")
+		pemFile := filepath.Join(rootDir, "server.pem")
+		require.NoError(t, os.WriteFile(dotEnv, []byte("secret=env_leaked"), 0644))
+		require.NoError(t, os.WriteFile(pemFile, []byte("secret=pem_leaked"), 0644))
+
+		runAsIterCases(t, []asIterCase{
+			{
+				title: "forged .env path",
+				data:  newNodes([]map[string]node.Data{{node.KeyPath: node.String(insideFile)}}),
+				query: fmt.Sprintf(`select grep("(?P<k>.+)=(?P<v>.+)", "$k=$v") from (select "%s" as path)`, dotEnv),
+				opts:  opts,
+				want:  nil,
+			},
+			{
+				title: "forged .pem path",
+				data:  newNodes([]map[string]node.Data{{node.KeyPath: node.String(insideFile)}}),
+				query: fmt.Sprintf(`select grep("(?P<k>.+)=(?P<v>.+)", "$k=$v") from (select "%s" as path)`, pemFile),
+				opts:  opts,
+				want:  nil,
+			},
+		})
+	})
+
 	t.Run("grep blocks symlink escaping root", func(t *testing.T) {
 		runAsIterCases(t, []asIterCase{
 			{

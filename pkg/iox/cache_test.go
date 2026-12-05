@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/iox"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -94,5 +95,49 @@ func TestDenyContentCache(t *testing.T) {
 
 	ccDefault := iox.NewDenyContentCache(nil)
 	_, err = ccDefault.Get("/etc/passwd")
+	assert.ErrorIs(t, err, iox.ErrContentReadDenied)
+}
+
+func TestRootFileContentCacheCapabilitiesGuards(t *testing.T) {
+	rootDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "ok.txt"), []byte("hello"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, ".env"), []byte("TOKEN=123"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "server.pem"), []byte("PRIVATE"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "large.txt"), []byte("0123456789abcdef"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(rootDir, "bin.dat"), []byte("abc\x00def"), 0644))
+	require.NoError(t, os.Symlink(".env", filepath.Join(rootDir, "sneaky.txt")))
+
+	root, err := os.OpenRoot(rootDir)
+	require.NoError(t, err)
+	defer func() { _ = root.Close() }()
+
+	p := capabilities.Policy{
+		Path: capabilities.PathPolicy{
+			ExcludePatterns: []string{`^excluded\.txt$`},
+		},
+		Content: capabilities.ContentPolicy{
+			MaxFileSize: 10,
+			SkipBinary:  true,
+		},
+	}
+	cc := iox.NewRootFileContentCache(root, rootDir, "", iox.WithPolicy(p))
+
+	b, err := cc.Get(filepath.Join(rootDir, "ok.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, "hello", string(b))
+
+	_, err = cc.Get(filepath.Join(rootDir, ".env"))
+	assert.ErrorIs(t, err, capabilities.ErrPathDenied)
+
+	_, err = cc.Get(filepath.Join(rootDir, "server.pem"))
+	assert.ErrorIs(t, err, capabilities.ErrPathDenied)
+
+	_, err = cc.Get(filepath.Join(rootDir, "sneaky.txt"))
+	assert.ErrorIs(t, err, capabilities.ErrPathDenied)
+
+	_, err = cc.Get(filepath.Join(rootDir, "large.txt"))
+	assert.ErrorIs(t, err, capabilities.ErrLimitExceeded)
+
+	_, err = cc.Get(filepath.Join(rootDir, "bin.dat"))
 	assert.ErrorIs(t, err, iox.ErrContentReadDenied)
 }
