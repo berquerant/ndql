@@ -37,6 +37,7 @@ flowchart TB
         IOX["pkg/iox"]
     end
 
+    CAP["pkg/capabilities"]
     GOPKG["pkg/gopkg"]
     UTILS["Shared Utilities (cachex, errorx, jsonmap, logx, mapx, regexpx, util)"]
 
@@ -49,20 +50,25 @@ flowchart TB
     RUN --> PARSE
     RUN --> TREE
     RUN --> ITERX
+    RUN --> CAP
 
     CONFIG --> IOX
     CONFIG --> NODE
     CONFIG --> TREE
+    CONFIG --> CAP
 
     TREE --> PARSE
     TREE --> ITERX
     TREE --> NODE
     TREE --> IOX
+    TREE --> CAP
 
+    IOX --> CAP
     NODE --> IOX
 
     QueryEngine -.-> UTILS
     DataAndIO -.-> UTILS
+    CAP -.-> UTILS
     GOPKG -.-> UTILS
 ```
 
@@ -116,6 +122,7 @@ Avoid duplicating details documented elsewhere; consult the canonical file direc
 | Query engine, generator backends (`grep`/`tmpl`/`sh`/`lua`/`expr`), adding SQL functions | [pkg/tree/README.md](pkg/tree/README.md) |
 | `Node`, built-in columns, `Data`/`Op` value model, adding operations | [pkg/node/README.md](pkg/node/README.md) |
 | `iter.Seq` combinators, `ClonableIter`, function arity matrix | [pkg/iterx/README.md](pkg/iterx/README.md) |
+| Security policies, capability bitmasks, JSON sensitive denylist, MCP profiles | [pkg/capabilities/README.md](pkg/capabilities/README.md) |
 | Filesystem walkers, `Source`, file-content LRU cache | [pkg/iox/README.md](pkg/iox/README.md) |
 | Comment annotation format (`@title`/`@path`/`@document`) | [pkg/gopkg/README.md](pkg/gopkg/README.md) |
 | Shared utility packages | [cachex](pkg/cachex/README.md), [errorx](pkg/errorx/README.md), [jsonmap](pkg/jsonmap/README.md), [logx](pkg/logx/README.md), [mapx](pkg/mapx/README.md), [regexpx](pkg/regexpx/README.md), [util](pkg/util/README.md) |

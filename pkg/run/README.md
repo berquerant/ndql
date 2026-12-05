@@ -8,9 +8,9 @@ High-level execution entry point (`Main`) wiring `pkg/config`, `pkg/parse`, `pkg
 |---|---|
 | `doc.go` | Package comment for `go doc`. |
 | `run.go` | Public `Main(ctx, c)` dispatcher and internal `runner` wrapper around `*config.Config` with deferred `c.Close()`. |
-| `query.go` | `ModeQuery` pipeline: parses SQL statements, wraps input in `iterx.ClonableIter`, runs each statement concurrently via `tree.AsChan` and `errgroup`, and writes resulting nodes. |
+| `query.go` | `ModeQuery` pipeline: parses SQL statements, applies `capabilities.Policy` timeout, concurrency ceiling, and `outputBudget`, wraps input in `iterx.ClonableIter`, runs each statement concurrently via `tree.AsChan` and `errgroup`, and writes resulting nodes. |
 | `dryrun.go` | `ModeDryrun` pipeline: parses SQL and dumps each AST via `parse.Dump` (`DumpModeText` or `DumpModeVerbose` when `--verbose` is set). |
-| `list.go` | `ModeList` pipeline: reads input nodes from `Sources.ReadInput()` and emits them via `WriteNode`. |
+| `list.go` | `ModeList` pipeline: reads input nodes from `Sources.ReadInput()` under `capabilities.Policy` timeout and `outputBudget` (`MaxOutputRows`, `MaxOutputBytes`) and emits them via `WriteNodeBytes`. |
 | `version.go` | `ModeVersion` handler writing build version info via `version.Write`. |
 
 ## Execution Flow (`query` Mode)
