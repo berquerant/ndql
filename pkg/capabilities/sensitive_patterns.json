@@ -1,0 +1,27 @@
+{
+  "description": "Minimal built-in denylist of sensitive filenames and path patterns blocked by default in safe mode (opt out via --allow sensitive).",
+  "exact_names": [
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    "credentials.json",
+    "secrets.json",
+    "secrets.yaml",
+    "secrets.yml",
+    "terraform.tfstate",
+    "terraform.tfstate.backup"
+  ],
+  "extensions": [
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+    ".jks",
+    ".keystore"
+  ],
+  "path_regexes": [
+    "(^|/)\\.env(\\.|$)",
+    "(^|/)service[-_]?account[^/]*\\.json$"
+  ]
+}
