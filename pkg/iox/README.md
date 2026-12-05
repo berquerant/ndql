@@ -11,7 +11,7 @@ Filesystem walkers, input `Source` abstractions (stdin, file, string, `io.Reader
 | `walk.go` | `Walker`, `WalkerEntry`, `WalkOption`, `WithPolicy`, `PathWalker` (`filepath.WalkDir`), and `ReaderWalker` (`NewReaderWalker` / `NewSafeReaderWalker`). |
 | `walk_root.go` | `RootPathWalker` (`NewRootPathWalker` / `NewRootPathWalkerWithRoot`) and `RootReaderWalker` (`NewRootReaderWalker`) enforcing `os.Root` confinement and `capabilities.Policy`. |
 | `read.go` | `Source` interface and implementations: `ReaderSource`, `StdinSource`, `FileSource`, `StringSource`, and `NewFileOrStringSource`. |
-| `cache.go` | `ContentCache` interface, `FileContentCache` (unrestricted LRU cache), `RootFileContentCache` (`os.Root`-confined LRU cache enforcing `capabilities.Policy` path and content guards), and `DenyContentCache`. |
+| `cache.go` | `ContentCache` interface, `FileContentCache` (host-path LRU cache enforcing `capabilities.Policy`), `RootFileContentCache` (`os.Root`-confined LRU cache enforcing `capabilities.Policy` path and content guards), and `DenyContentCache`. |
 
 ## Key Concepts
 
