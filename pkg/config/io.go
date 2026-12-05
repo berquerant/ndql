@@ -8,6 +8,7 @@ import (
 	"io"
 	"iter"
 	"log/slog"
+	"os"
 	"strings"
 
 	"github.com/berquerant/ndql/pkg/iox"
@@ -40,10 +41,12 @@ var (
 )
 
 type Sources struct {
-	Query iox.Source
-	Path  iox.Walker
-	path  iox.Source // source underlying Path
-	Index iox.Source
+	Query     iox.Source
+	Path      iox.Walker
+	path      iox.Source // source underlying Path
+	Index     iox.Source
+	root      *os.Root
+	rootCache iox.ContentCache
 }
 
 func NewSource(v string) (iox.Source, error) {
@@ -97,6 +100,32 @@ func NewPathSource(v string, unsafe bool) (iox.Walker, iox.Source, error) {
 			return iox.NewReaderWalker(r.AsReadCloser()), r, nil
 		}
 		return iox.NewSafeReaderWalker(r.AsReadCloser()), r, nil
+	}
+}
+
+// NewRootedPathSource opens rootDir as an os.Root and confines either a literal PATH
+// or a path-list source (@stdin/@-/@FILE) within that root.
+func NewRootedPathSource(v, rootDir string) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
+	slog.Debug("Use rooted path", slog.String("source", v), slog.String("root", rootDir))
+	root, cleanDir, err := iox.OpenRootDir(rootDir)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("%w: invalid root", err)
+	}
+	cache := iox.NewRootFileContentCache(root, cleanDir, "")
+	r, err := NewSource(v)
+	switch {
+	case errors.Is(err, ErrInvalidSource):
+		w, err := iox.NewRootPathWalkerWithRoot(root, cleanDir, v)
+		if err != nil {
+			_ = root.Close()
+			return nil, nil, nil, nil, fmt.Errorf("%w: invalid path source", err)
+		}
+		return w, nil, root, cache, nil
+	case err != nil:
+		_ = root.Close()
+		return nil, nil, nil, nil, fmt.Errorf("%w: invalid path source", err)
+	default:
+		return iox.NewRootReaderWalker(r.AsReadCloser(), root, cleanDir), r, root, cache, nil
 	}
 }
 
@@ -192,6 +221,9 @@ func (s *Sources) ReadInput() (iter.Seq[*node.Node], error) {
 }
 
 func (s *Sources) ContentCache() iox.ContentCache {
+	if s.rootCache != nil {
+		return s.rootCache
+	}
 	if rw, ok := s.Path.(*iox.RootPathWalker); ok {
 		return rw.ContentCache()
 	}
@@ -211,6 +243,9 @@ func (s *Sources) Close() error {
 	}
 	if c, ok := s.Path.(io.Closer); ok {
 		errs = append(errs, c.Close())
+	}
+	if s.root != nil {
+		errs = append(errs, s.root.Close())
 	}
 	return errors.Join(errs...)
 }

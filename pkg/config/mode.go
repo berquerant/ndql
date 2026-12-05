@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+
+	"github.com/berquerant/ndql/pkg/iox"
 )
 
 var ErrUnknownMode = errors.New("UnknownMode")
@@ -92,17 +95,26 @@ func (c Config) newDryrunSources(args []string) (*Sources, error) {
 	}
 }
 
+func (c Config) openPathSource(pathSource string) (iox.Walker, iox.Source, *os.Root, iox.ContentCache, error) {
+	if c.Root != "" {
+		return NewRootedPathSource(pathSource, c.Root)
+	}
+	walker, path, err := NewPathSource(pathSource, c.Unsafe)
+	return walker, path, nil, nil, err
+}
+
 func (c Config) newListSources(args []string) (*Sources, error) {
 	switch len(args) {
 	case 1:
-		pathSource := args[0]
-		walker, path, err := NewPathSource(pathSource, c.Unsafe)
+		walker, path, root, cache, err := c.openPathSource(args[0])
 		if err != nil {
 			return nil, err
 		}
 		return &Sources{
-			Path: walker,
-			path: path,
+			Path:      walker,
+			path:      path,
+			root:      root,
+			rootCache: cache,
 		}, nil
 	default:
 		return nil, fmt.Errorf("%w: no path", ErrInvalidSource)
@@ -115,8 +127,7 @@ func (c Config) newQuerySources(args []string) (*Sources, error) {
 		if c.Index == "" {
 			return nil, fmt.Errorf("%w: no path no index", ErrInvalidSource)
 		}
-		querySource := args[0]
-		query, err := NewQuerySource(querySource)
+		query, err := NewQuerySource(args[0])
 		if err != nil {
 			return nil, err
 		}
@@ -127,30 +138,46 @@ func (c Config) newQuerySources(args []string) (*Sources, error) {
 			_ = query.AsReadCloser().Close()
 			return nil, err
 		}
+		var (
+			root  *os.Root
+			cache iox.ContentCache
+		)
+		if c.Root != "" {
+			var cleanDir string
+			root, cleanDir, err = iox.OpenRootDir(c.Root)
+			if err != nil {
+				_ = query.AsReadCloser().Close()
+				_ = index.AsReadCloser().Close()
+				return nil, fmt.Errorf("%w: invalid root", err)
+			}
+			cache = iox.NewRootFileContentCache(root, cleanDir, "")
+		}
 		return &Sources{
-			Query: query,
-			Index: index,
+			Query:     query,
+			Index:     index,
+			root:      root,
+			rootCache: cache,
 		}, nil
 	case 2:
 		if c.Index != "" {
 			return nil, fmt.Errorf("%w: index is exclusive with path", ErrInvalidSource)
 		}
-		querySource := args[0]
-		query, err := NewQuerySource(querySource)
+		query, err := NewQuerySource(args[0])
 		if err != nil {
 			return nil, err
 		}
 
-		pathSource := args[1]
-		walker, path, err := NewPathSource(pathSource, c.Unsafe)
+		walker, path, root, cache, err := c.openPathSource(args[1])
 		if err != nil {
 			_ = query.AsReadCloser().Close()
 			return nil, err
 		}
 		return &Sources{
-			Query: query,
-			Path:  walker,
-			path:  path,
+			Query:     query,
+			Path:      walker,
+			path:      path,
+			root:      root,
+			rootCache: cache,
 		}, nil
 	default:
 		return nil, fmt.Errorf("%w: invalid query, path, index", ErrInvalidSource)

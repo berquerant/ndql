@@ -16,6 +16,7 @@ type Config struct {
 	Concurrency uint `name:"concurrency" short:"c" usage:"maximum number of goroutines to process query, 0 means 1"`
 
 	Index     string `name:"index" short:"i" usage:"index source; exclusive with paths"`
+	Root      string `name:"root" usage:"confine filesystem walking, stat, and grep to the specified directory"`
 	RawOutput bool   `name:"raw" usage:"enable raw output"`
 	Unsafe    bool   `name:"unsafe" usage:"disable safe mode restrictions (allow sh, lua, env, envor, abspath, sleep, @file in queries, and unrestricted filesystem access)"`
 
