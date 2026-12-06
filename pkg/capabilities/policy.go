@@ -54,6 +54,7 @@ func (p Policy) AllowDelay() bool        { return p.Allow(CapDelay) }
 func (p Policy) AllowHidden() bool       { return p.Allow(CapHidden) }
 func (p Policy) AllowSymlinks() bool     { return p.Allow(CapSymlinks) }
 func (p Policy) AllowSensitive() bool    { return p.Allow(CapSensitive) }
+func (p Policy) AllowIgnored() bool      { return p.Allow(CapIgnored) }
 func (p Policy) IsUnsafe() bool          { return p.Allow(CapAll) }
 
 // EffectiveMaxFileSize returns the maximum readable bytes per file (0 means unlimited).

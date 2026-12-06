@@ -108,7 +108,7 @@ func NewRootFileContentCache(root *os.Root, baseDir, singleFile string, opts ...
 	o := newWalkOptions(opts...)
 	cleanBase := filepath.Clean(baseDir)
 	absBase, _ := filepath.Abs(cleanBase)
-	matcher, _ := capabilities.CompilePathMatcher(o.policy)
+	matcher, _ := compileRootPathMatcher(root, o.policy)
 	rc := &RootFileContentCache{
 		root:       root,
 		baseDir:    cleanBase,

@@ -134,7 +134,7 @@ Avoid duplicating details documented elsewhere; consult the canonical file direc
 | Query engine, generator backends (`grep`/`tmpl`/`sh`/`lua`/`expr`), adding SQL functions | [pkg/tree/README.md](pkg/tree/README.md) |
 | `Node`, built-in columns, `Data`/`Op` value model, adding operations | [pkg/node/README.md](pkg/node/README.md) |
 | `iter.Seq` combinators, `ClonableIter`, function arity matrix | [pkg/iterx/README.md](pkg/iterx/README.md) |
-| Security policies, capability bitmasks, JSON sensitive denylist, MCP profiles | [pkg/capabilities/README.md](pkg/capabilities/README.md) |
+| Security policies, capability bitmasks, `.gitignore` matcher, JSON sensitive denylist, MCP profiles | [pkg/capabilities/README.md](pkg/capabilities/README.md) |
 | Filesystem walkers, `Source`, file-content LRU cache | [pkg/iox/README.md](pkg/iox/README.md) |
 | Comment annotation format (`@title`/`@path`/`@document`) | [pkg/gopkg/README.md](pkg/gopkg/README.md) |
 | Shared utility packages | [cachex](pkg/cachex/README.md), [errorx](pkg/errorx/README.md), [jsonmap](pkg/jsonmap/README.md), [logx](pkg/logx/README.md), [mapx](pkg/mapx/README.md), [regexpx](pkg/regexpx/README.md), [util](pkg/util/README.md) |
@@ -178,7 +178,7 @@ All security restrictions, access controls, path filters, content-reading guards
 
 - **Fail-Closed Zero Value**: The zero value of `capabilities.Policy` must enforce the strictest safe mode (deny-by-default).
 - **No Ad-Hoc Bypasses**: Do not scatter standalone security booleans or filter logic across `pkg/iox`, `pkg/tree`, `pkg/config`, `pkg/run`, or `pkg/mcp`; every layer must consume `capabilities.Policy`.
-- **Dual-Layer Path Enforcement**: Path access policies (hidden-file exclusion, include/exclude regexes, symlink rules, sensitive-file denylist) must be enforced in **both** filesystem walkers (`pkg/iox`) and file-content readers (`ContentCache` / `grep`) so forged `path` columns in subqueries cannot bypass restrictions.
+- **Dual-Layer Path Enforcement**: Path access policies (hidden-file exclusion, nested `.gitignore` exclusion, include/exclude regexes, symlink rules, sensitive-file denylist) must be enforced in **both** filesystem walkers (`pkg/iox`) and file-content readers (`ContentCache` / `grep`) so forged `path` columns in subqueries cannot bypass restrictions.
 - **Editable JSON Sensitive Denylist**: The minimal built-in sensitive-file denylist must live in a human-readable JSON file inside `pkg/capabilities` (embedded via `//go:embed`) so it can be audited and updated cleanly.
 - **Monotonic Narrowing for Untrusted Callers (MCP)**: Untrusted request parameters (such as MCP tool arguments in `pkg/mcp`) may only narrow an operator-configured server policy via `Policy.Narrow(...)`; they must never widen capabilities, lift exclusions, enable `@file`/`@stdin` source expansion, or exceed configured resource budgets.
 

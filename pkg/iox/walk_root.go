@@ -30,7 +30,7 @@ func NewRootReaderWalker(r io.Reader, root *os.Root, baseDir string, opts ...Wal
 	o := newWalkOptions(opts...)
 	cleanBase := filepath.Clean(baseDir)
 	absBase, _ := filepath.Abs(cleanBase)
-	matcher, _ := capabilities.CompilePathMatcher(o.policy)
+	matcher, _ := compileRootPathMatcher(root, o.policy)
 	return &RootReaderWalker{
 		r:          r,
 		root:       root,
@@ -127,6 +127,7 @@ func NewRootPathWalker(base string, opts ...WalkOption) (*RootPathWalker, error)
 			_ = root.Close()
 			return nil, err
 		}
+		attachRootGitignore(matcher, root, o.policy)
 		return &RootPathWalker{
 			root:       root,
 			baseDir:    cleanBase,
@@ -156,6 +157,7 @@ func newSingleFileRootPathWalker(cleanBase string, policy capabilities.Policy, m
 		_ = root.Close()
 		return nil, err
 	}
+	attachRootGitignore(matcher, root, policy)
 	return &RootPathWalker{
 		root:       root,
 		baseDir:    parentDir,
@@ -172,7 +174,7 @@ func newSingleFileRootPathWalker(cleanBase string, policy capabilities.Policy, m
 // The caller retains ownership of root and is responsible for closing it.
 func NewRootPathWalkerWithRoot(root *os.Root, baseDir, target string, opts ...WalkOption) (*RootPathWalker, error) {
 	o := newWalkOptions(opts...)
-	matcher, err := capabilities.CompilePathMatcher(o.policy)
+	matcher, err := compileRootPathMatcher(root, o.policy)
 	if err != nil {
 		return nil, err
 	}

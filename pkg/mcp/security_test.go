@@ -267,6 +267,47 @@ func TestMCPAdversarialPathAndSourceInjection(t *testing.T) {
 	})
 }
 
+func TestMCPGitignoreEnforcement(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("respects .gitignore by default and allows opt-in via --allow ignored", func(t *testing.T) {
+		giRoot := setupTestWorkspace(t)
+		require.NoError(t, os.WriteFile(filepath.Join(giRoot, ".gitignore"), []byte("*.log\n"), 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(giRoot, "ignored.log"), []byte("secret-log\n"), 0o600))
+
+		session, cleanup := startInMemoryClient(t, ndqlmcp.ServerConfig{
+			Root:    giRoot,
+			Profile: capabilities.ProfileNameSearch,
+		})
+		res, err := session.CallTool(ctx, &gomcp.CallToolParams{Name: ndqlmcp.ToolList})
+		require.NoError(t, err)
+		out := decodeStructured[ndqlmcp.RowsOutput](t, res)
+		assert.NotContains(t, collectPaths(out.Rows), "ignored.log")
+
+		// Subquery path forgery targeting gitignored file must not read content.
+		res, err = session.CallTool(ctx, &gomcp.CallToolParams{
+			Name:      ndqlmcp.ToolQuery,
+			Arguments: map[string]any{"query": `select grep("secret-log", "m=$0") from (select "ignored.log" as path where path = "README.md")`},
+		})
+		require.NoError(t, err)
+		if !res.IsError {
+			forged := decodeStructured[ndqlmcp.RowsOutput](t, res)
+			assert.Equal(t, 0, forged.Count)
+		}
+		cleanup()
+
+		sessionAllow, cleanupAllow := startInMemoryClient(t, ndqlmcp.ServerConfig{
+			Root:  giRoot,
+			Allow: []string{"ignored"},
+		})
+		defer cleanupAllow()
+		res, err = sessionAllow.CallTool(ctx, &gomcp.CallToolParams{Name: ndqlmcp.ToolList})
+		require.NoError(t, err)
+		outAllow := decodeStructured[ndqlmcp.RowsOutput](t, res)
+		assert.Contains(t, collectPaths(outAllow.Rows), "ignored.log")
+	})
+}
+
 func assertErrorRedactsRoot(t *testing.T, res *gomcp.CallToolResult, root string) {
 	t.Helper()
 	for _, c := range res.Content {
