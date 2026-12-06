@@ -20,6 +20,7 @@ const (
 	CapHidden    = capabilities.CapHidden
 	CapSymlinks  = capabilities.CapSymlinks
 	CapSensitive = capabilities.CapSensitive
+	CapIgnored   = capabilities.CapIgnored
 	CapAll       = capabilities.CapAll
 )
 

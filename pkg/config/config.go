@@ -21,7 +21,7 @@ type Config struct {
 	Index       string        `name:"index" short:"i" usage:"index source; exclusive with paths"`
 	Root        string        `name:"root" usage:"confine filesystem walking, stat, and grep to the specified directory"`
 	RawOutput   bool          `name:"raw" usage:"enable raw output"`
-	Allow       []string      `name:"allow" usage:"allow capabilities in safe mode (fs, env, exec, delay, hidden, symlinks, sensitive, all, or func:<name>)"`
+	Allow       []string      `name:"allow" usage:"allow capabilities in safe mode (fs, env, exec, delay, hidden, symlinks, sensitive, ignored, all, or func:<name>)"`
 	Unsafe      bool          `name:"unsafe" usage:"disable safe mode restrictions (equivalent to --allow all)"`
 	PathInclude []string      `name:"path-include" usage:"allowlist regex for root-relative paths (repeatable)"`
 	PathExclude []string      `name:"path-exclude" usage:"denylist regex for root-relative paths; overrides path-include (repeatable)"`

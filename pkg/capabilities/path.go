@@ -37,10 +37,12 @@ type PathMatcher struct {
 	allowHidden       bool
 	allowSymlinks     bool
 	allowSensitive    bool
+	allowIgnored      bool
 	emitRelativePaths bool
 	includeGroups     [][]*regexp.Regexp
 	excludes          []*regexp.Regexp
 	sensitive         *SensitiveDenylist
+	ignore            *GitignoreMatcher
 }
 
 // CompilePathMatcher compiles Policy into a reusable PathMatcher.
@@ -49,6 +51,7 @@ func CompilePathMatcher(p Policy) (*PathMatcher, error) {
 		allowHidden:       p.AllowHidden(),
 		allowSymlinks:     p.AllowSymlinks(),
 		allowSensitive:    p.AllowSensitive(),
+		allowIgnored:      p.AllowIgnored(),
 		emitRelativePaths: p.Path.EmitRelativePaths,
 	}
 	if !m.allowSensitive {
@@ -104,6 +107,15 @@ func IsHiddenPath(relPOSIX string) bool {
 func (m *PathMatcher) FollowSymlinks() bool    { return m.allowSymlinks }
 func (m *PathMatcher) EmitRelativePaths() bool { return m.emitRelativePaths }
 
+// SetIgnoreMatcher attaches a root-scoped .gitignore matcher to m unless
+// CapIgnored is enabled on the underlying Policy.
+func (m *PathMatcher) SetIgnoreMatcher(ig *GitignoreMatcher) {
+	if m == nil || m.allowIgnored {
+		return
+	}
+	m.ignore = ig
+}
+
 // AllowDir reports whether a directory may be entered and yielded during traversal.
 // IncludePatterns are not applied to directories so nested matching files can still be reached.
 func (m *PathMatcher) AllowDir(rel string) bool {
@@ -111,7 +123,13 @@ func (m *PathMatcher) AllowDir(rel string) bool {
 	if canonical == "." {
 		return true
 	}
-	return !m.isDenied(canonical)
+	if m.isDenied(canonical) {
+		return false
+	}
+	if m.ignore != nil && m.ignore.IsIgnored(canonical, true) {
+		return false
+	}
+	return true
 }
 
 // AllowFile reports whether a file path is permitted for both listing and content reading.
@@ -121,6 +139,9 @@ func (m *PathMatcher) AllowFile(rel string) bool {
 		return false
 	}
 	if m.isDenied(canonical) {
+		return false
+	}
+	if m.ignore != nil && m.ignore.IsIgnored(canonical, false) {
 		return false
 	}
 	return m.matchesIncludes(canonical)
