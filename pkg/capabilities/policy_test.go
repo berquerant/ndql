@@ -132,6 +132,7 @@ func TestPolicyNarrowMonotonic(t *testing.T) {
 		assert.True(t, got.Content.SkipBinary)
 		assert.Equal(t, capabilities.DefaultMCPSearchMaxFileSize, got.EffectiveMaxFileSize())
 		assert.True(t, got.Source.DenyAtFileSource)
+		assert.True(t, got.Source.DenyStdinSource)
 		assert.True(t, got.Source.DenyIndexSource)
 		assert.Equal(t, server.Limits.MaxDepth, got.Limits.MaxDepth)
 		assert.Equal(t, server.Limits.MaxWalkEntries, got.Limits.MaxWalkEntries)
@@ -178,18 +179,85 @@ func TestProfiles(t *testing.T) {
 	assert.False(t, cli.Source.DenyAtFileSource)
 	assert.False(t, cli.Content.DenyRead)
 
-	mcpRO := capabilities.ProfileMCPReadOnly()
-	assert.True(t, mcpRO.Path.EmitRelativePaths)
-	assert.True(t, mcpRO.Content.DenyRead)
-	assert.True(t, mcpRO.Source.DenyAtFileSource)
-	assert.True(t, mcpRO.Source.DenyIndexSource)
-	assert.Greater(t, mcpRO.Limits.MaxOutputRows, 0)
-	require.NoError(t, mcpRO.Validate())
+	mcpMeta := capabilities.ProfileMCPMetadata()
+	assert.True(t, mcpMeta.Path.EmitRelativePaths)
+	assert.True(t, mcpMeta.Content.DenyRead)
+	assert.True(t, mcpMeta.Source.DenyAtFileSource)
+	assert.True(t, mcpMeta.Source.DenyStdinSource)
+	assert.True(t, mcpMeta.Source.DenyIndexSource)
+	assert.Greater(t, mcpMeta.Limits.MaxOutputRows, 0)
+	require.NoError(t, mcpMeta.Validate())
 
 	mcpSearch := capabilities.ProfileMCPSearch()
 	assert.False(t, mcpSearch.Content.DenyRead)
+	assert.True(t, mcpSearch.Source.DenyStdinSource)
 	assert.Equal(t, capabilities.DefaultMCPSearchMaxFileSize, mcpSearch.EffectiveMaxFileSize())
 	require.NoError(t, mcpSearch.Validate())
+}
+
+func TestParseProfile(t *testing.T) {
+	meta, err := capabilities.ParseProfile("Metadata")
+	require.NoError(t, err)
+	assert.Equal(t, capabilities.ProfileMCPMetadata(), meta)
+
+	search, err := capabilities.ParseProfile(" search ")
+	require.NoError(t, err)
+	assert.Equal(t, capabilities.ProfileMCPSearch(), search)
+
+	_, err = capabilities.ParseProfile("unsafe")
+	assert.ErrorIs(t, err, capabilities.ErrInvalidCapability)
+}
+
+func TestParseMCPSpecs(t *testing.T) {
+	isKnown := func(fn string) bool {
+		return fn == "sh" || fn == "env" || fn == "sleep" || fn == "abspath" || fn == "dir"
+	}
+	reqCap := func(fn string) (capabilities.Capability, bool) {
+		switch fn {
+		case "sh":
+			return capabilities.CapExec, true
+		case "env":
+			return capabilities.CapEnv, true
+		case "sleep":
+			return capabilities.CapDelay, true
+		case "abspath":
+			return capabilities.CapFS, true
+		default:
+			return capabilities.CapNone, false
+		}
+	}
+
+	t.Run("allows hidden symlinks sensitive and safe func", func(t *testing.T) {
+		p, err := capabilities.ParseMCPSpecs([]string{"hidden,symlinks", "sensitive", "func:dir"}, reqCap, isKnown)
+		require.NoError(t, err)
+		assert.True(t, p.AllowHidden())
+		assert.True(t, p.AllowSymlinks())
+		assert.True(t, p.AllowSensitive())
+		assert.False(t, p.AllowExec())
+		assert.Contains(t, p.AllowedFuncs, "dir")
+	})
+
+	t.Run("rejects forbidden coarse capabilities and functions", func(t *testing.T) {
+		for _, bad := range [][]string{
+			{"fs"},
+			{"env"},
+			{"exec"},
+			{"delay"},
+			{"all"},
+			{"hidden,exec"},
+			{"func:sh"},
+			{"func:env"},
+			{"func:sleep"},
+			{"func:abspath"},
+		} {
+			_, err := capabilities.ParseMCPSpecs(bad, reqCap, isKnown)
+			assert.ErrorIs(t, err, capabilities.ErrCapabilityDenied, "input=%v", bad)
+		}
+
+		// Fail closed when requiredCap is nil and func:<name> is provided.
+		_, err := capabilities.ParseMCPSpecs([]string{"func:dir"}, nil, isKnown)
+		assert.ErrorIs(t, err, capabilities.ErrCapabilityDenied)
+	})
 }
 
 func TestValidateRejectsInvalidSettings(t *testing.T) {

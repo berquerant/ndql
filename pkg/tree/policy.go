@@ -20,6 +20,7 @@ const (
 	CapHidden    = capabilities.CapHidden
 	CapSymlinks  = capabilities.CapSymlinks
 	CapSensitive = capabilities.CapSensitive
+	CapIgnored   = capabilities.CapIgnored
 	CapAll       = capabilities.CapAll
 )
 
@@ -39,6 +40,12 @@ func AllowFunc(p Policy, name string) bool {
 // symlinks, sensitive, all, or func:<name>). Each slice element may be comma-separated.
 func ParsePolicy(specs []string) (Policy, error) {
 	return capabilities.ParseSpecs(specs, IsKnownFunc)
+}
+
+// ParseMCPPolicy parses capability specifications for an MCP server, rejecting
+// capabilities and functions that require CapMCPForbidden (fs, env, exec, delay).
+func ParseMCPPolicy(specs []string) (Policy, error) {
+	return capabilities.ParseMCPSpecs(specs, lookupFuncRequiredCap, IsKnownFunc)
 }
 
 // Options configures execution policy for TreeVisitor and GenTemplate backends.

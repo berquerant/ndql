@@ -47,7 +47,7 @@ Usage:
   ndql query QUERY [PATH] [flags]
 
 Flags:
-      --allow stringArray          allow capabilities in safe mode (fs, env, exec, delay, hidden, symlinks, sensitive, all, or func:<name>)
+      --allow stringArray          allow capabilities in safe mode (fs, env, exec, delay, hidden, symlinks, sensitive, ignored, all, or func:<name>)
   -c, --concurrency uint           maximum number of goroutines to process query, 0 means 1
       --debug                      enable debug logs
   -h, --help                       help for query
@@ -74,7 +74,7 @@ By default, `ndql` runs in **safe mode** (centralized in `pkg/capabilities`) to 
 - Disabled query `@file` loading in generators (`tmpl`, `expr`, `sh`, `lua`).
 - `tmpl` omits `env`/`envor` and `expr` receives an empty environment map `e`.
 - Filesystem walking and `grep` are confined to the target `PATH` root (or `--root DIR`) via `os.Root`, blocking `..` traversal, forged `path` values, and symlinks (both escaping and in-root symlinks are skipped by default). Without `--root`, `grep` is disabled for rootless sources (`--index`, `@stdin`, `@FILE`), and `@stdin`/`@FILE` path lists skip host `os.Stat`.
-- Dot-prefixed hidden files and directories (e.g., `.git`, `.env`, `.ssh`) and the minimal built-in sensitive-file denylist (`pkg/capabilities/sensitive_patterns.json`, e.g., `*.pem`, `*.key`, `id_rsa`, `credentials.json`) are excluded by default in **both** filesystem walkers and `grep` content reads.
+- Dot-prefixed hidden files and directories (e.g., `.git`, `.env`, `.ssh`), nested `.gitignore` rules within the root, and the minimal built-in sensitive-file denylist (`pkg/capabilities/sensitive_patterns.json`, e.g., `*.pem`, `*.key`, `id_rsa`, `credentials.json`) are excluded by default in **both** filesystem walkers and `grep` content reads.
 - `grep` reads regular files only and enforces a 10 MiB per-file limit in safe mode (configurable via `--max-file-size`).
 
 Use `--root DIR` to safely enable confined `stat` and `grep` for `@stdin`/`@FILE` path lists (and confined `grep` for `--index` pipelines) without lifting safe mode.
@@ -89,8 +89,43 @@ To selectively permit restricted operations, pass `--allow` (comma-separated or 
 - `hidden`: include dot-prefixed hidden files and directories (sensitive-file denylist still applies unless `sensitive` is also allowed).
 - `symlinks`: follow in-root symlinks (resolved targets are still validated against root confinement and path policies).
 - `sensitive`: lift the minimal built-in JSON sensitive-file denylist (`pkg/capabilities/sensitive_patterns.json`).
+- `ignored`: include files and directories excluded by nested `.gitignore` files inside the root.
 - `func:<name>`: lift only the function-level block for a specific SQL function (e.g., `--allow func:sleep`, `--allow func:abspath`, `--allow func:env`) without bypassing `os.Root` confinement, `@file` restrictions, or `tmpl`/`expr` environment injection.
 - `all` (or `--unsafe`): lift all safe mode restrictions.
+
+## MCP Server
+
+`ndql mcp` runs a least-privilege Model Context Protocol (MCP) server over stdio. Startup flags establish an immutable maximum permission ceiling (`pkg/capabilities.Policy`) that no MCP tool call can exceed:
+
+- `--root DIR` is required and confines all traversal and reads via `os.Root`.
+- Default profile is `--profile metadata` (metadata-only; `grep` disabled). Pass `--profile search` to enable confined `grep` (2 MiB per-file default, binary skipping enabled).
+- `--unsafe`, `--index`, and dangerous capabilities (`fs`, `env`, `exec`, `delay`) are permanently unavailable in MCP mode. Only safe opt-ins (`--allow hidden,symlinks,sensitive,ignored`), path filters (`--path-include`, `--path-exclude`), and resource ceilings (`--max-depth`, `--max-walk-entries`, `--max-rows`, `--max-output-bytes`, `--max-file-size`, `--max-fanout`, `--timeout`, `--max-concurrency`) can be configured at startup.
+- Use `--tools` to expose only the minimal subset of tools needed (`ndql_query`, `ndql_list`, `ndql_dryrun`, `ndql_explain`, `ndql_policy`).
+- `@file` and `@stdin`/`@-` source expansion are disabled, output paths are always root-relative, and error messages redact host `--root` paths.
+
+```sh
+# Metadata-only MCP server (default)
+ndql mcp --root /path/to/repo
+
+# Confined content search with custom ceilings
+ndql mcp --root /path/to/repo --profile search --max-rows 500 --timeout 15s
+
+# Expose only list and explain tools
+ndql mcp --root /path/to/repo --tools ndql_list,ndql_explain
+```
+
+Example MCP client configuration:
+
+```json
+{
+  "mcpServers": {
+    "ndql": {
+      "command": "ndql",
+      "args": ["mcp", "--root", "/path/to/repo", "--profile", "search"]
+    }
+  }
+}
+```
 
 ## Documents
 

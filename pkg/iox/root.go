@@ -3,6 +3,7 @@ package iox
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/berquerant/ndql/pkg/capabilities"
 )
+
+const maxGitignoreFileSize int64 = 1 << 20 // 1 MiB cap per .gitignore file
 
 var ErrInvalidRoot = errors.New("InvalidRoot")
 
@@ -134,29 +137,46 @@ func allowByKind(matcher *capabilities.PathMatcher, canonical string, isDir bool
 }
 
 func checkSymlinkTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, bool) {
+	info, _, ok := resolveSymlinkTarget(root, absBaseDir, rel, matcher)
+	return info, ok
+}
+
+func resolveSymlinkTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) (fs.FileInfo, string, bool) {
 	if !matcher.FollowSymlinks() || absBaseDir == "" {
-		return nil, false
+		return nil, "", false
 	}
 	info, err := root.Stat(rel)
 	if err != nil {
-		return nil, false
+		return nil, "", false
 	}
 	realBase, err := filepath.EvalSymlinks(absBaseDir)
 	if err != nil {
-		return nil, false
+		return nil, "", false
 	}
 	realTarget, err := filepath.EvalSymlinks(filepath.Join(absBaseDir, rel))
 	if err != nil {
-		return nil, false
+		return nil, "", false
 	}
 	targetRel, err := filepath.Rel(realBase, realTarget)
 	if err != nil || !filepath.IsLocal(targetRel) {
-		return nil, false
+		return nil, "", false
 	}
 	if !allowByKind(matcher, capabilities.CanonicalRelPath(targetRel), info.IsDir()) {
-		return nil, false
+		return nil, "", false
 	}
-	return info, true
+	return info, targetRel, true
+}
+
+// canonicalRootTarget resolves rel to its real root-relative target when any path
+// component is a symlink (assuming validateRootPathComponents already succeeded).
+func canonicalRootTarget(root *os.Root, absBaseDir, rel string, matcher *capabilities.PathMatcher) string {
+	if !matcher.FollowSymlinks() || absBaseDir == "" {
+		return rel
+	}
+	if _, targetRel, ok := resolveSymlinkTarget(root, absBaseDir, rel, matcher); ok {
+		return targetRel
+	}
+	return rel
 }
 
 func formatRootPath(baseDir, nativeRel string, emitRelative bool) string {
@@ -178,6 +198,54 @@ func relDepth(start, rel string) int {
 		return 0
 	}
 	return strings.Count(trimmed, "/") + 1
+}
+
+func readRootGitignore(root *os.Root) capabilities.GitignoreReader {
+	if root == nil {
+		return nil
+	}
+	return func(dir string) ([]byte, bool) {
+		rel := ".gitignore"
+		if dir != "" && dir != "." {
+			rel = filepath.Join(filepath.FromSlash(dir), ".gitignore")
+		}
+		st, err := root.Lstat(rel)
+		if err != nil || !st.Mode().IsRegular() || st.Size() > maxGitignoreFileSize {
+			return nil, false
+		}
+		f, err := root.Open(rel)
+		if err != nil {
+			return nil, false
+		}
+		defer func() {
+			_ = f.Close()
+		}()
+		info, err := f.Stat()
+		if err != nil || !info.Mode().IsRegular() || !os.SameFile(st, info) {
+			return nil, false
+		}
+		data, err := io.ReadAll(io.LimitReader(f, maxGitignoreFileSize+1))
+		if err != nil || int64(len(data)) > maxGitignoreFileSize {
+			return nil, false
+		}
+		return data, true
+	}
+}
+
+func attachRootGitignore(matcher *capabilities.PathMatcher, root *os.Root, policy capabilities.Policy) {
+	if matcher == nil || root == nil || policy.AllowIgnored() {
+		return
+	}
+	matcher.SetIgnoreMatcher(capabilities.NewGitignoreMatcher(readRootGitignore(root)))
+}
+
+func compileRootPathMatcher(root *os.Root, policy capabilities.Policy) (*capabilities.PathMatcher, error) {
+	matcher, err := capabilities.CompilePathMatcher(policy)
+	if err != nil {
+		return nil, err
+	}
+	attachRootGitignore(matcher, root, policy)
+	return matcher, nil
 }
 
 // rootlessRelPath converts an arbitrary path into a slash-normalized relative form

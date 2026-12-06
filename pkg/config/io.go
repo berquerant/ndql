@@ -57,6 +57,9 @@ func NewSource(v string) (iox.Source, error) {
 func NewSourceWithPolicy(v string, policy capabilities.Policy) (iox.Source, error) {
 	switch {
 	case isStdinName(v):
+		if policy.Source.DenyStdinSource {
+			return nil, fmt.Errorf("%w: @stdin source is disabled by policy", capabilities.ErrCapabilityDenied)
+		}
 		return iox.NewStdinSource(), nil
 	case strings.HasPrefix(v, "@") && len(v) > 1:
 		if policy.Source.DenyAtFileSource {

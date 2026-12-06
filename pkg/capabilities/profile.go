@@ -1,6 +1,10 @@
 package capabilities
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 const (
 	// DefaultSafeMaxFileSize is the default per-file read limit (10 MiB) in safe mode.
@@ -9,17 +13,22 @@ const (
 	DefaultMCPSearchMaxFileSize int64 = 2 << 20
 )
 
+const (
+	ProfileNameMetadata = "metadata"
+	ProfileNameSearch   = "search"
+)
+
 // ProfileCLISafe returns the default safe-mode policy for CLI invocations.
 // It is equivalent to the zero value of Policy.
 func ProfileCLISafe() Policy {
 	return Policy{}
 }
 
-// ProfileMCPReadOnly returns a least-privilege metadata-only policy for an MCP server.
-// File content reading (grep), @file expansion, hidden files, symlinks, and sensitive files
+// ProfileMCPMetadata returns a least-privilege metadata-only policy for an MCP server.
+// File content reading (grep), @file/@stdin expansion, hidden files, symlinks, and sensitive files
 // are all disabled, host paths are redacted to root-relative paths, and tight resource
 // budgets are applied.
-func ProfileMCPReadOnly() Policy {
+func ProfileMCPMetadata() Policy {
 	return Policy{
 		Caps: CapNone,
 		Path: PathPolicy{
@@ -31,6 +40,7 @@ func ProfileMCPReadOnly() Policy {
 		},
 		Source: SourcePolicy{
 			DenyAtFileSource: true,
+			DenyStdinSource:  true,
 			DenyIndexSource:  true,
 		},
 		Limits: LimitPolicy{
@@ -49,8 +59,20 @@ func ProfileMCPReadOnly() Policy {
 // confined file-content search (grep) in addition to metadata queries, while enforcing
 // hidden/sensitive/symlink exclusions, binary skipping, and tight resource budgets.
 func ProfileMCPSearch() Policy {
-	p := ProfileMCPReadOnly()
+	p := ProfileMCPMetadata()
 	p.Content.DenyRead = false
 	p.Content.MaxFileSize = DefaultMCPSearchMaxFileSize
 	return p
+}
+
+// ParseProfile resolves a named MCP security profile ("metadata" or "search").
+func ParseProfile(name string) (Policy, error) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case ProfileNameMetadata:
+		return ProfileMCPMetadata(), nil
+	case ProfileNameSearch:
+		return ProfileMCPSearch(), nil
+	default:
+		return Policy{}, fmt.Errorf("%w: unknown profile %q (expected %q or %q)", ErrInvalidCapability, name, ProfileNameMetadata, ProfileNameSearch)
+	}
 }

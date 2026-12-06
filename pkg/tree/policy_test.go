@@ -213,7 +213,7 @@ func TestPerFunctionAllowlist(t *testing.T) {
 	})
 
 	t.Run("Content.DenyRead blocks grep even with ContentCache", func(t *testing.T) {
-		p := capabilities.ProfileMCPReadOnly()
+		p := capabilities.ProfileMCPMetadata()
 		w, err := iox.NewRootPathWalker(t.TempDir())
 		require.NoError(t, err)
 		defer func() {
