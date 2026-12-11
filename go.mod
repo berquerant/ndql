@@ -1,6 +1,6 @@
 module github.com/berquerant/ndql
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/berquerant/cache v0.6.0
