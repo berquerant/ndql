@@ -15,4 +15,4 @@ jobs:
   release:
     permissions:
       contents: write # create GitHub releases and upload release assets
-    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@5f522d5d2efb389137e3aabbbd234be8069d3dbd # v0.10.3
+    uses: berquerant/reusable-workflows/.github/workflows/goreleaser-mise-release.yml@40661d75b68de5eee458f3aa13b95a9ae2ecb350 # v0.11.0
