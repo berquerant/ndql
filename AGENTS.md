@@ -170,10 +170,12 @@ Key constraints enforced by `mise run lint` (see [mise.toml](mise.toml) for exac
 - Cyclomatic complexity (`lizard`) and **400-line max per non-generated Go file** (`check-max-lines`)
 - Generated docs up to date (`check-docs`)
 
-### Package Documentation Guidelines
+### Documentation Guidelines
 
-- Every package under `pkg/` must have a dedicated `doc.go` containing **only** the Go package comment (`// Package <name> ...` and `package <name>`). Do not place implementation code in `doc.go`.
-- Every package under `pkg/` must have a `README.md` documenting its file layout, key types/APIs, usage examples, and test commands (following [pkg/parse/README.md](pkg/parse/README.md)).
+- **Package `doc.go` & `README.md`**: Every package under `pkg/` must have a dedicated `doc.go` containing **only** the Go package comment (`// Package <name> ...` and `package <name>` — no implementation code) and a `README.md` documenting its file layout, key types/APIs, usage examples, and test commands (following [pkg/parse/README.md](pkg/parse/README.md)).
+- **Update docs alongside code changes**: Whenever CLI flags/help, subcommands, SQL functions/operators, casts, capabilities, or package layouts/imports change, update the matching documentation (`README.md`, `cmd/ndql/*.go` / `pkg/config/config.go` usage tags, `@document` Go comments, `pkg/*/README.md`, and `AGENTS.md`) and run `mise run generate-docs`.
+- **Verify against implementation**: Cross-check embedded CLI help blocks (e.g., `ndql help query`), flag defaults, function signatures/return types, and capability requirements directly against the code.
+- **Structure for readability without dropping detail**: Use focused subsections and Markdown tables for multi-attribute matrices (subcommands, input sources, `--allow` capabilities, MCP profile ceilings), keep short bullet lists for flat invariants, and explicitly distinguish easily confused behaviors (such as CLI `@FILE`/`@stdin` arguments vs. generator-internal `@file` vs. MCP restrictions).
 
 ### Security & Capabilities Centralization
 
