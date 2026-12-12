@@ -224,7 +224,7 @@ func (v TreeVisitor) readFileOrString(d ND) ([]byte, error) {
 // @path syntax.functions.expr
 // @document
 // This is one of the available generators.
-// It generates nodes using [CEL](https://cel.dev/overview/cel-overview).
+// It generates nodes using [expr-lang/expr](https://expr-lang.org/).
 //
 // The following variables are predefined:
 //
@@ -254,10 +254,10 @@ func (v TreeVisitor) funcCallExpr(args []ExprNode) (NFunction, error) {
 // This is one of the available generators (requires `--allow exec`, `--allow func:lua`, or `--unsafe`).
 // It generates nodes by executing Lua scripts.
 //
-// The entrypoint must specify a function predefined within the script
+// The entrypoint must specify a function predefined within the script.
 // This function must accept exactly one argument and return a string.
 // The first argument is the current node, passed as a Lua table.
-// A global table `E` is predefined, containing environment variables equivalent to [os.Environ](https://pkg.go.dev/os#Environ).
+// A global table `E` is predefined, exposing `E.get(name)` and `E.get(name, default)` to read environment variables (returning `""` or `default` when unset or empty).
 //
 // For example, the following expression calculates the logarithm of the size attribute and stores the result in the lsize attribute:
 //
@@ -286,7 +286,7 @@ func (v TreeVisitor) funcCallLua(args []ExprNode) (NFunction, error) {
 // This is one of the available generators.
 // It greps the file pointed to by the path attribute using a specified pattern, then applies the captured strings to a template.
 // In safe mode (default), file reads are confined to the target `PATH` root or `--root DIR` via `os.Root`, and `grep` is disabled when no root is present (e.g., `--index` or `@stdin` without `--root`; use `--root DIR`, `--allow fs`, or `--unsafe`).
-// Safe mode also enforces `pkg/capabilities` path and content guards on every read: dot-prefixed hidden files (`--allow hidden`), embedded sensitive-file patterns (`--allow sensitive`), `--path-include`/`--path-exclude` regexes, symlinks (`--allow symlinks`), non-regular files (e.g., FIFOs), and a 10 MiB per-file limit (`--max-file-size`) are rejected even if the `path` column is forged in a subquery.
+// Safe mode also enforces `pkg/capabilities` path and content guards on every read: dot-prefixed hidden files (`--allow hidden`), nested `.gitignore` rules (`--allow ignored`), embedded sensitive-file patterns (`--allow sensitive`), `--path-include`/`--path-exclude` regexes, symlinks (`--allow symlinks`), non-regular files (e.g., FIFOs), and a 10 MiB per-file limit (`--max-file-size`) are rejected even if the `path` column is forged in a subquery.
 //
 // For example, the following expression roughly extracts Go function definitions and stores the function names in the func attribute:
 //

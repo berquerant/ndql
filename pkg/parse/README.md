@@ -91,6 +91,6 @@ mise x -- go test -race -cover ./pkg/parse/...
 ## Extending the Parser
 
 1. Add any new `tokenType` and keyword mapping in `token.go` (verify no conflict with built-in function names in `pkg/tree/func.go`).
-2. Add the AST struct, `NodeSpan()`, and nil-safe `Accept(v Visitor)` in `ast.go`.
-3. Update `lexer.go` and `parser.go` (register infix precedence in `infixPrecedence()` if adding an operator).
+2. Add the AST struct, `NodeSpan()`, and nil-safe `Accept(v Visitor)` in `ast.go` (or `ast_pred.go` for predicate nodes).
+3. Update `lexer.go` and `parser.go` / `parser_expr.go` (register infix precedence in `infixPrecedence()` in `parser_expr.go` if adding an operator).
 4. Add unit tests in `*_test.go` and wire the new AST node into `pkg/tree/`.

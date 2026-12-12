@@ -130,7 +130,7 @@ func (v TreeVisitor) funcCallTrim(args []ExprNode) (NFunction, error) {
 // @title strtotime(string: String, format: String) -> Time
 // @path syntax.functions.strtotime
 // @document
-// [time.Parse](https://pkg.go.dev/time#Parse).
+// Parse `string` using Go `format` layout in UTC, equivalent to [time.ParseInLocation](https://pkg.go.dev/time#ParseInLocation) with `time.UTC` (note: argument order is `(string, format)`, reversed from Go's `time.Parse(layout, value)`).
 func (v TreeVisitor) funcCallStrToTime(args []ExprNode) (NFunction, error) {
 	return v.newVariadicArgUnaryRetFunction(args, FuncStrToTime, 2, 2,
 		AsVariadicArgUnaryRetNodeDataFunction(func(x ...*OP) (*OP, error) {
@@ -142,7 +142,7 @@ func (v TreeVisitor) funcCallStrToTime(args []ExprNode) (NFunction, error) {
 // @title timeformat(t: Time, format: String) -> String
 // @path syntax.functions.timeformat
 // @document
-// [time.Fomat](https://pkg.go.dev/time#Time.Format).
+// [time.Time.Format](https://pkg.go.dev/time#Time.Format).
 func (v TreeVisitor) funcCallTimeFormat(args []ExprNode) (NFunction, error) {
 	return v.newVariadicArgUnaryRetFunction(args, FuncTimeFormat, 2, 2,
 		AsVariadicArgUnaryRetNodeDataFunction(func(x ...*OP) (*OP, error) {
@@ -232,7 +232,7 @@ func (v TreeVisitor) funcCallAbsPath(args []ExprNode) (NFunction, error) {
 // @title relpath(path: String, base: String) -> String
 // @path syntax.functions.relpath
 // @document
-// [filepath.Rel](https://pkg.go.dev/path/filepath#Rel).
+// [filepath.Rel](https://pkg.go.dev/path/filepath#Rel) (note: argument order is `(path, base)`, reversed from Go's `filepath.Rel(basepath, targpath)`).
 func (v TreeVisitor) funcCallRelPath(args []ExprNode) (NFunction, error) {
 	return v.newVariadicArgUnaryRetFunction(args, FuncRelPath, 2, 2,
 		AsVariadicArgUnaryRetNodeDataFunction(func(x ...*OP) (*OP, error) {
@@ -257,10 +257,10 @@ func (v TreeVisitor) funcCallInverse(args []ExprNode) (NFunction, error) {
 	return v.newUnaryArgUnaryRetFunction(args, FuncInverse, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.Inverse() }))
 }
 
-// @title envor(name: String, default: String) -> String
+// @title envor(name: String, default: Any) -> String | Any
 // @path syntax.functions.envor
 // @document
-// [os.Getenv](https://pkg.go.dev/os#Getenv), returns default if empty (requires `--allow env`, `--allow func:envor`, or `--unsafe`).
+// [os.Getenv](https://pkg.go.dev/os#Getenv), returning `default` (any type, as-is) if unset or empty (requires `--allow env`, `--allow func:envor`, or `--unsafe`).
 func (v TreeVisitor) funcCallEnvOr(args []ExprNode) (NFunction, error) {
 	return v.newVariadicArgUnaryRetFunction(args, FuncEnvOr, 2, 2,
 		AsVariadicArgUnaryRetNodeDataFunction(func(x ...*OP) (*OP, error) {
@@ -269,10 +269,10 @@ func (v TreeVisitor) funcCallEnvOr(args []ExprNode) (NFunction, error) {
 	)
 }
 
-// @title env(name: String) -> String
+// @title env(name: String) -> String | Null
 // @path syntax.functions.env
 // @document
-// [os.Getenv](https://pkg.go.dev/os#Getenv) (requires `--allow env`, `--allow func:env`, or `--unsafe`).
+// [os.Getenv](https://pkg.go.dev/os#Getenv), returning `Null` if unset or empty (requires `--allow env`, `--allow func:env`, or `--unsafe`).
 func (v TreeVisitor) funcCallEnv(args []ExprNode) (NFunction, error) {
 	return v.newUnaryArgUnaryRetFunction(args, FuncEnv, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.Env() }))
 }

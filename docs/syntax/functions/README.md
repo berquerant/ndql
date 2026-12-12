@@ -44,7 +44,7 @@
 - size(value: String) -> Int
 - regexp_count(string: String, pattern: String) -> Int
 - regexp_instr(string: String, pattern: String) -> Int
-- regexp_substr(string: String, pattern: String) -> Int
+- regexp_substr(string: String, pattern: String) -> String
 - regexp_replace(string: String, pattern: String, replacement: String) -> String
 - regexp_like(string: String, pattern: String) -> Bool
 - format(format: String, args...) -> String
@@ -56,19 +56,20 @@
 - instr_count(string: String, sub: String) -> Int
 - substr(string: String, position: Int) -> String
 - substr(string: String, position: Int, length: Int) -> String
+- substr_index(string: String, delim: String, count: Int) -> String
 - replace(string: String, from: String, to: String) -> String
 - trim(string: String) -> String
 - trim(string: String, cutset: String) -> String
 - strtotime(string: String, format: String) -> Time
 - timeformat(t: Time, format: String) -> String
-- year(t: Time) -> int
-- month(t: Time) -> int
-- day(t: Time) -> int
-- hour(t: Time) -> int
-- minute(t: Time) -> int
-- second(t: Time) -> int
-- dayofweek(t: Time) -> int
-- dayofyear(t: Time) -> int
+- year(t: Time) -> Int
+- month(t: Time) -> Int
+- day(t: Time) -> Int
+- hour(t: Time) -> Int
+- minute(t: Time) -> Int
+- second(t: Time) -> Int
+- dayofweek(t: Time) -> Int
+- dayofyear(t: Time) -> Int
 - newtime(year: Int) -> Time
 - newtime(year: Int, month: Int) -> Time
 - newtime(year: Int, month: Int, day: Int) -> Time
@@ -84,8 +85,8 @@
 - relpath(path: String, base: String) -> String
 - inverse(value: Float | Int) -> Float
 - inverse(value: String) -> String
-- env(name: String) -> String
-- envor(name: String, default: String) -> String
+- env(name: String) -> String | Null
+- envor(name: String, default: Any) -> String | Any
 
 # Children
 

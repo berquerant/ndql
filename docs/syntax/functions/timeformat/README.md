@@ -1,3 +1,3 @@
 # timeformat(t: Time, format: String) -> String
 
-[time.Fomat](https://pkg.go.dev/time#Time.Format).
+[time.Time.Format](https://pkg.go.dev/time#Time.Format).

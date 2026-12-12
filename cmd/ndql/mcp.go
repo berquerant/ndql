@@ -24,7 +24,7 @@ type mcpFlags struct {
 	Quiet          bool          `name:"quiet" short:"q" usage:"quiet logs except errors"`
 	Root           string        `name:"root" usage:"root directory to confine all MCP operations (required)"`
 	Profile        string        `name:"profile" default:"metadata" usage:"security profile ceiling: metadata (metadata-only) or search (metadata + confined grep)"`
-	Allow          []string      `name:"allow" usage:"allow additional safe MCP capabilities (hidden, symlinks, sensitive, ignored, or safe func:<name>; fs/env/exec/delay are forbidden)"`
+	Allow          []string      `name:"allow" usage:"allow additional safe MCP capabilities (hidden, symlinks, sensitive, ignored; fs/env/exec/delay and restricted func:<name> are forbidden)"`
 	PathInclude    []string      `name:"path-include" usage:"ceiling allowlist regex for root-relative paths (repeatable)"`
 	PathExclude    []string      `name:"path-exclude" usage:"ceiling denylist regex for root-relative paths; overrides path-include (repeatable)"`
 	MaxDepth       int           `name:"max-depth" usage:"ceiling maximum directory traversal depth (0 uses profile default)"`

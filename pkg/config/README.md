@@ -14,15 +14,15 @@ Runtime configuration, execution modes, source notation parsing (`@stdin`, `@-`,
 
 ## Source Notation & Modes
 
-| Notation | Meaning |
-|---|---|
-| `@stdin` or `@-` | Read from `os.Stdin` (rejected with `ErrStdinConflict` if used by more than one source). |
-| `@FILENAME` | Read from the given file. |
-| Anything else | Used literally (query string for `QUERY`, directory root for `PATH`). |
+| Notation | Meaning | Policy Guard (`capabilities.SourcePolicy`) |
+|---|---|---|
+| `@stdin` or `@-` | Read from `os.Stdin` (rejected with `ErrStdinConflict` if used by more than one source). | Rejected with `capabilities.ErrCapabilityDenied` when `DenyStdinSource` is true (e.g., MCP mode). |
+| `@FILENAME` | Read from the given file. | Rejected with `capabilities.ErrCapabilityDenied` when `DenyAtFileSource` is true (e.g., MCP mode). |
+| Anything else | Used literally (query string for `QUERY`, directory root for `PATH`; rejected for `--index`). | Always permitted (literal `PATH` is confined under `os.Root` in safe mode). |
 
 | Mode | Required Arguments | Sources Configured |
 |---|---|---|
-| `query` | `QUERY [PATH]` (or `QUERY` with `--index`) | `Query` + (`Path` XOR `Index`) |
+| `query` | `QUERY PATH` (or `QUERY` with `--index SOURCE`) | `Query` + (`Path` XOR `Index`; `--index` rejected with `capabilities.ErrCapabilityDenied` when `DenyIndexSource` is true) |
 | `dryrun` | `QUERY` | `Query` |
 | `list` | `PATH` | `Path` |
 | `version` | none | none (`ErrNoSources`) |

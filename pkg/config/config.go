@@ -18,7 +18,7 @@ type Config struct {
 	Quiet       bool `name:"quiet" short:"q" usage:"quiet logs except errors"`
 	Concurrency uint `name:"concurrency" short:"c" usage:"maximum number of goroutines to process query, 0 means 1"`
 
-	Index       string        `name:"index" short:"i" usage:"index source; exclusive with paths"`
+	Index       string        `name:"index" short:"i" usage:"NDJSON index source (@stdin, @-, or @FILENAME); exclusive with PATH"`
 	Root        string        `name:"root" usage:"confine filesystem walking, stat, and grep to the specified directory"`
 	RawOutput   bool          `name:"raw" usage:"enable raw output"`
 	Allow       []string      `name:"allow" usage:"allow capabilities in safe mode (fs, env, exec, delay, hidden, symlinks, sensitive, ignored, all, or func:<name>)"`
