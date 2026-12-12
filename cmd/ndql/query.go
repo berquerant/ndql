@@ -12,8 +12,9 @@ var queryCmd = &cobra.Command{
 	Short: "Run query",
 	Long: fmt.Sprintf(`Run query.
 
-## QUERY, PATH
+## QUERY, PATH, --index
 %s
+(--index requires @stdin, @-, or @FILENAME; literal paths are not accepted)
 
 ## Examples
 

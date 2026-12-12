@@ -61,6 +61,7 @@ flowchart TB
     RUN --> PARSE
     RUN --> TREE
     RUN --> ITERX
+    RUN --> NODE
     RUN --> CAP
 
     CONFIG --> IOX
@@ -77,6 +78,8 @@ flowchart TB
     IOX --> CAP
     NODE --> IOX
 
+    Entrypoints -.-> UTILS
+    Orchestration -.-> UTILS
     QueryEngine -.-> UTILS
     DataAndIO -.-> UTILS
     CAP -.-> UTILS
@@ -109,7 +112,7 @@ Reference docs live in Go doc comments (`@title`, `@path`, `@document`) and are 
 
 ```mermaid
 flowchart LR
-    COMMENTS["Go comments in pkg/ (@title, @path, @document)"] --> GOPKG["pkg/gopkg (Loader & DocumentSet)"]
+    COMMENTS["Go comments (@title, @path, @document)"] --> GOPKG["pkg/gopkg (Loader & DocumentSet)"]
     GOPKG --> GENDOC["cmd/gendoc"]
     GENDOC -->|"gen json"| DOCSJSON["cmd/ndql/docs.json"]
     GENDOC -->|"gen files"| DOCSMD["docs/ (Markdown)"]
@@ -196,7 +199,8 @@ For single-package extensions (SQL functions, `Op` methods, SQL syntax), follow 
 ### Adding a New CLI Subcommand
 
 1. Add `cmd/ndql/<subcommand>.go` with a `cobra.Command` registered on `rootCmd` in `init()`.
-2. Add the `Mode` constant and source validation in `pkg/config/mode.go`.
-3. Wire execution under `pkg/run/` (unless the command is self-contained like `explain`).
-4. Update [README.md](README.md) / package READMEs if user-facing behavior changes, and run `mise run generate-docs` if doc comments were added.
-5. Verify with `mise run test && mise run lint`.
+2. Choose the wiring pattern:
+   - **Standard `pkg/run` subcommand** (`query`, `ls`, `dry`, `version`): register shared flags with `initFlags(cmd)`, invoke `runMain(cmd, args, config.Mode...)`, add the `Mode` constant and source validation in `pkg/config/mode.go`, and wire execution under `pkg/run/`.
+   - **Self-contained or dedicated-service subcommand** (`explain`, `mcp`): define command-specific flags (if any, via `structconfig`) and invoke the target package directly without adding a `config.Mode`.
+3. Update [README.md](README.md) / package READMEs if user-facing behavior changes, and run `mise run generate-docs` if doc comments were added.
+4. Verify with `mise run test && mise run lint`.

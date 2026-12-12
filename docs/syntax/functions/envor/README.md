@@ -1,3 +1,3 @@
-# envor(name: String, default: String) -> String
+# envor(name: String, default: Any) -> String | Any
 
-[os.Getenv](https://pkg.go.dev/os#Getenv), returns default if empty (requires `--allow env`, `--allow func:envor`, or `--unsafe`).
+[os.Getenv](https://pkg.go.dev/os#Getenv), returning `default` (any type, as-is) if unset or empty (requires `--allow env`, `--allow func:envor`, or `--unsafe`).

@@ -14,9 +14,9 @@ Row (`Node`), typed value (`Data`), and value-operation (`Op`) model for `ndql`.
 | `json.go` | JSON marshaling/unmarshaling for `Op` (preserving typed values including RFC 3339 timestamps). |
 | `cast.go` | Explicit type conversions (`AsNull`, `AsInt`, `AsFloat`, `AsBool`, `AsString`, `AsTime`, `AsDuration`). |
 | `add.go`, `subtract.go`, `multiply.go`, `divide.go`, `mod.go`, `inverse.go` | Arithmetic operations across numeric, string, time, and duration values. |
-| `bit.go`, `not.go`, `logical.go`, `compare.go`, `flow.go` | Bitwise shifts/inversion, logical `AND`/`OR`/`XOR`/`NOT`, ordering/equality (`CompareResult`), and conditional helpers (`If`, `IfNull`, `NullIf`). |
+| `bit.go`, `not.go`, `logical.go`, `compare.go`, `flow.go` | Bitwise operations (`BitAnd`, `BitOr`, `BitXor`, shifts, inversion), logical `AND`/`OR`/`XOR`/`NOT`, ordering/equality (`CompareResult`), and conditional helpers (`If`, `IfNull`, `NullIf`, `Coalesce`, `Greatest`, `Least`). |
 | `math.go` | Math functions (`Abs`, `Sqrt`, `Pow`, trig/log/rounding) and constants (`E`, `Pi`, `Rand`). |
-| `string.go` | String and regexp operations (`Len`, `Lower`, `Upper`, `Substr`, `Replace`, `Trim`, `Format`, `SHA2`, `ConcatWS`, `Regexp*`). |
+| `string.go` | String and regexp operations (`Len`, `Lower`, `Upper`, `Substr`, `Replace`, `Trim`, `Format`, `Sha2`, `ConcatWs`, `Regexp*`). |
 | `time.go` | Time and duration operations (`Now`, `StrToTime`, `TimeFormat`, date/time components, `NewTime`, `Sleep`). |
 | `path.go` | Path helpers (`Dir`, `Basename`, `Extension`, `AbsPath`, `RelPath`). |
 | `env.go` | Environment variable lookups (`Env`, `EnvOr`). |

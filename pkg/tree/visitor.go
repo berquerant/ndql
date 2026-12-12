@@ -34,16 +34,18 @@ import (
 // - `<`
 // - `<=`
 // - `=`
-// - `<>`
+// - `<>`, `!=`
 // - `>=`
 // - `>`
 // - `CASE`
-// - `IS NULL`
-// - `IS TRUE`
-// - `IS FALSE`
-// - `REGEXP`
-// - `LIKE`
-// - `BETWEEN`
+// - `IS [NOT] NULL`
+// - `IS [NOT] TRUE`
+// - `IS [NOT] FALSE`
+// - `[NOT] IN`
+// - `[NOT] REGEXP`, `[NOT] RLIKE`
+// - `[NOT] LIKE`
+// - `[NOT] BETWEEN`
+// - `NOT` (unary)
 // - `-` (unary)
 // - `~`
 type TreeVisitor struct {

@@ -1,7 +1,7 @@
 # expr(expression: String) -> []Node
 
 This is one of the available generators.
-It generates nodes using [CEL](https://cel.dev/overview/cel-overview).
+It generates nodes using [expr-lang/expr](https://expr-lang.org/).
 
 The following variables are predefined:
 

@@ -1,3 +1,3 @@
-# env(name: String) -> String
+# env(name: String) -> String | Null
 
-[os.Getenv](https://pkg.go.dev/os#Getenv) (requires `--allow env`, `--allow func:env`, or `--unsafe`).
+[os.Getenv](https://pkg.go.dev/os#Getenv), returning `Null` if unset or empty (requires `--allow env`, `--allow func:env`, or `--unsafe`).
