@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/berquerant/cache v0.6.0
 	github.com/berquerant/structconfig v0.13.0
-	github.com/expr-lang/expr v1.18.1
+	github.com/expr-lang/expr v1.18.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
