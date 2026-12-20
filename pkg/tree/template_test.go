@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/errorx"
 	"github.com/berquerant/ndql/pkg/node"
 	"github.com/berquerant/ndql/pkg/tree"
@@ -25,13 +26,8 @@ func runGenTemplateTest(t *testing.T, cases []*genTemplateTestcase) {
 	for _, tc := range cases {
 		t.Run(tc.title, func(t *testing.T) {
 			for k, v := range tc.e {
-				os.Setenv(k, v)
+				t.Setenv(k, v)
 			}
-			defer func() {
-				for k := range tc.e {
-					os.Unsetenv(k)
-				}
-			}()
 
 			got, err := tc.g.Generate(context.TODO(), tc.n)
 			if tc.err != nil {
@@ -71,6 +67,22 @@ func TestGenTemplateExprLua(t *testing.T) {
 				tree.KeyFromName("a.k2").String(): node.Int(2),
 			}),
 			want: []byte(`k1=1,k2=2`),
+		},
+		{
+			title: "expr exceeds max_output_bytes",
+			g: tree.NewExprGenTemplate(`"aaaaaaaaaaaa"`, tree.WithPolicy(capabilities.Policy{
+				Limits: capabilities.LimitPolicy{MaxOutputBytes: 5},
+			})),
+			n:   node.New(),
+			err: capabilities.ErrLimitExceeded,
+		},
+		{
+			title: "tmpl exceeds max_output_bytes",
+			g: tree.NewStringGenTemplate(`aaaaaaaaaaaa`, tree.WithPolicy(capabilities.Policy{
+				Limits: capabilities.LimitPolicy{MaxOutputBytes: 5},
+			})),
+			n:   node.New(),
+			err: capabilities.ErrLimitExceeded,
 		},
 		{
 			title: "lua const",

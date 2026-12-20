@@ -122,7 +122,7 @@ func NewRootFileContentCache(root *os.Root, baseDir, singleFile string, opts ...
 }
 
 func (c *RootFileContentCache) readConfinedFile(rel string) ([]byte, error) {
-	resolvedInfo, leafLstat, ok := validateRootPathComponents(c.root, c.absBaseDir, rel, c.matcher)
+	resolvedInfo, _, ok := validateRootPathComponents(c.root, c.absBaseDir, rel, c.matcher)
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", capabilities.ErrPathDenied, rel)
 	}
@@ -137,7 +137,7 @@ func (c *RootFileContentCache) readConfinedFile(rel string) ([]byte, error) {
 	defer func() {
 		_ = f.Close()
 	}()
-	return readBoundedFile(f, rel, c.policy, leafLstat, !c.matcher.FollowSymlinks())
+	return readBoundedFile(f, rel, c.policy, resolvedInfo, true)
 }
 
 func (c *RootFileContentCache) Get(filename string) ([]byte, error) {

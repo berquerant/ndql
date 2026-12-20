@@ -1,8 +1,12 @@
 package tree
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"os"
+
+	"github.com/berquerant/ndql/pkg/capabilities"
 )
 
 type GenTemplate interface {
@@ -86,4 +90,16 @@ func NodeAsStructuredMap(n *N) map[string]any {
 		}
 	}
 	return r
+}
+
+type limitedBuffer struct {
+	buf   bytes.Buffer
+	limit int64
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.limit > 0 && int64(b.buf.Len())+int64(len(p)) > b.limit {
+		return 0, fmt.Errorf("%w: generator output exceeds max_output_bytes %d", capabilities.ErrLimitExceeded, b.limit)
+	}
+	return b.buf.Write(p)
 }

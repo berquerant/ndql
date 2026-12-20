@@ -5,14 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
-
-	"github.com/berquerant/ndql/pkg/cachex"
-	"github.com/berquerant/ndql/pkg/util"
 )
 
 //
@@ -46,28 +41,15 @@ func NewShellGenTemplate(text string) *ShellGenTemplate {
 
 var _ GenTemplate = &ShellGenTemplate{}
 
-var getShellGenTemplateCache = sync.OnceValues(func() (*cachex.Cache[string], error) {
-	return cachex.NewTmpFileCache(util.TempDir("shell_template"))
-})
-
 func (g ShellGenTemplate) Generate(ctx context.Context, n *N) ([]byte, error) {
-	c, err := getShellGenTemplateCache()
-	if err != nil {
-		return nil, fmt.Errorf("%w: cannot initialize shell template cache", errors.Join(ErrGenTemplate, err))
-	}
-	t, err := c.Get(g.generateScript())
-	if err != nil {
-		return nil, fmt.Errorf("%w: cannot get shell template", errors.Join(ErrGenTemplate, err))
-	}
-
-	slog.Debug("ShellGenTemplate", slog.String("file", t))
 	var out bytes.Buffer
-	cmd := exec.CommandContext(ctx, g.shell, t)
+	cmd := exec.CommandContext(ctx, g.shell, "-s")
+	cmd.Stdin = strings.NewReader(g.generateScript())
 	cmd.Stdout = &out
 	cmd.Stderr = os.Stderr
 	cmd.Env = NodeAsEnviron(n)
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("%w: failed to run shell template %s", errors.Join(ErrGenTemplate, err), t)
+		return nil, fmt.Errorf("%w: failed to run shell template", errors.Join(ErrGenTemplate, err))
 	}
 	return bytes.TrimSpace(out.Bytes()), nil
 }

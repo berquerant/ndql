@@ -285,6 +285,12 @@ func TestFormat(t *testing.T) {
 			v:    []node.Data{node.String("str=%s=%d"), node.String("v"), node.Int(1)},
 			want: node.String("str=v=1"),
 		},
+		{
+			v: []node.Data{node.String("%1000000000s"), node.String("x")},
+		},
+		{
+			v: []node.Data{node.String("%*s"), node.Int(1000000000), node.String("x")},
+		},
 	})
 }
 

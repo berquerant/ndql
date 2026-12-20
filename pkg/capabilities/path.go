@@ -11,7 +11,7 @@ import (
 )
 
 // PathPolicy configures regex-based path filtering and path output normalization.
-// Hidden-file, symlink, and sensitive-file overrides are governed by Policy.Caps.
+// Hidden-file, symlink, sensitive-file, and .gitignore overrides are governed by Policy.Caps.
 type PathPolicy struct {
 	IncludePatterns   []string   // OR-ed allowlist regexes (combined as one group)
 	IncludeGroups     [][]string // AND-ed groups of OR-ed allowlist regexes (used by Narrow)

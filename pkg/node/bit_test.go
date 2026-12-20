@@ -1,6 +1,7 @@
 package node_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/berquerant/ndql/pkg/node"
@@ -109,6 +110,21 @@ func TestLeftShift(t *testing.T) {
 			right: node.Int(-2),
 			want:  node.Int(1),
 		},
+		{
+			left:  node.Int(1),
+			right: node.Int(math.MinInt64),
+			want:  node.Int(0),
+		},
+		{
+			left:  node.Int(-1),
+			right: node.Int(math.MinInt64),
+			want:  node.Int(-1),
+		},
+		{
+			left:  node.Int(1),
+			right: node.Int(64),
+			want:  node.Int(0),
+		},
 	})
 }
 
@@ -139,6 +155,16 @@ func TestRightShift(t *testing.T) {
 			left:  node.Int(4),
 			right: node.Int(10),
 			want:  node.Int(0),
+		},
+		{
+			left:  node.Int(1),
+			right: node.Int(math.MinInt64),
+			want:  node.Int(0),
+		},
+		{
+			left:  node.Int(-4),
+			right: node.Int(64),
+			want:  node.Int(-1),
 		},
 	})
 }

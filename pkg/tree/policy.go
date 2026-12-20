@@ -37,7 +37,7 @@ func AllowFunc(p Policy, name string) bool {
 }
 
 // ParsePolicy parses capability specifications (fs, env, exec, delay, hidden,
-// symlinks, sensitive, all, or func:<name>). Each slice element may be comma-separated.
+// symlinks, sensitive, ignored, all, or func:<name>). Each slice element may be comma-separated.
 func ParsePolicy(specs []string) (Policy, error) {
 	return capabilities.ParseSpecs(specs, IsKnownFunc)
 }

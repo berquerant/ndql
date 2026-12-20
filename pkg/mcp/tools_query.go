@@ -46,7 +46,12 @@ type RowsOutput struct {
 	Count int              `json:"count" jsonschema:"number of returned rows"`
 }
 
-func (s *Server) handleQuery(ctx context.Context, _ *mcp.CallToolRequest, in QueryInput) (*mcp.CallToolResult, RowsOutput, error) {
+func (s *Server) handleQuery(ctx context.Context, _ *mcp.CallToolRequest, in QueryInput) (_ *mcp.CallToolResult, _ RowsOutput, retErr error) {
+	defer func() {
+		if r := recover(); r != nil {
+			retErr = fmt.Errorf("internal query error")
+		}
+	}()
 	query, err := validateSingleStatementQuery(in.Query)
 	if err != nil {
 		return nil, RowsOutput{}, err
@@ -86,7 +91,12 @@ func (s *Server) handleQuery(ctx context.Context, _ *mcp.CallToolRequest, in Que
 	return nil, RowsOutput{Rows: rows, Count: len(rows)}, nil
 }
 
-func (s *Server) handleList(ctx context.Context, _ *mcp.CallToolRequest, in ListInput) (*mcp.CallToolResult, RowsOutput, error) {
+func (s *Server) handleList(ctx context.Context, _ *mcp.CallToolRequest, in ListInput) (_ *mcp.CallToolResult, _ RowsOutput, retErr error) {
+	defer func() {
+		if r := recover(); r != nil {
+			retErr = fmt.Errorf("internal list error")
+		}
+	}()
 	effective, subdir, err := narrowPolicy(s.ceiling, capabilities.CapMCPAllowed, true, narrowParams{
 		Path:        in.Path,
 		PathInclude: in.PathInclude,

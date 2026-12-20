@@ -8,8 +8,9 @@ import (
 	"strings"
 
 	"github.com/berquerant/ndql/pkg/cachex"
+	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/util"
-	"github.com/expr-lang/expr"
+	"github.com/expr-lang/expr/vm"
 )
 
 //
@@ -23,15 +24,17 @@ import (
 // - n: node
 
 type ExprGenTemplate struct {
-	expr     string
-	allowEnv bool
+	expr           string
+	allowEnv       bool
+	maxOutputBytes int64
 }
 
 func NewExprGenTemplate(expr string, opts ...Option) *ExprGenTemplate {
 	o := newOptions(opts...)
 	return &ExprGenTemplate{
-		expr:     expr,
-		allowEnv: o.Policy.AllowEnv(),
+		expr:           expr,
+		allowEnv:       o.Policy.AllowEnv(),
+		maxOutputBytes: o.Policy.Limits.MaxOutputBytes,
 	}
 }
 
@@ -44,17 +47,30 @@ const (
 	exprGenTemplateNodeKey = "n"
 )
 
-func (g ExprGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
+const exprBoundedMemoryBudget = 100_000
+
+func (g ExprGenTemplate) Generate(ctx context.Context, n *N) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	e, err := exprGenTemplateCache.Get(g.expr)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to compile expr", errors.Join(ErrGenTemplate, err))
 	}
 
-	r, err := expr.Run(e, g.newEnv(n))
+	var machine vm.VM
+	if g.maxOutputBytes > 0 {
+		machine.MemoryBudget = exprBoundedMemoryBudget
+	}
+	r, err := machine.Run(e, g.newEnv(n))
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to run expr", errors.Join(ErrGenTemplate, err))
 	}
-	return fmt.Append(nil, r), nil
+	out := fmt.Append(nil, r)
+	if g.maxOutputBytes > 0 && int64(len(out)) > g.maxOutputBytes {
+		return nil, fmt.Errorf("%w: expr output exceeds max_output_bytes %d", errors.Join(ErrGenTemplate, capabilities.ErrLimitExceeded), g.maxOutputBytes)
+	}
+	return out, nil
 }
 
 func (g ExprGenTemplate) newEnv(n *N) map[string]any {

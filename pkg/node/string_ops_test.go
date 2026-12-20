@@ -1,6 +1,7 @@
 package node_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/berquerant/ndql/pkg/node"
@@ -185,6 +186,42 @@ func TestSubstr(t *testing.T) {
 	})
 }
 
+func TestSubstrEdgeCases(t *testing.T) {
+	runVariadicOpTest(t, func(v ...node.Data) (node.Data, error) {
+		xs := DataListToOpList(v...)
+		r, err := xs[0].Substr(xs[1:]...)
+		if err != nil {
+			return nil, err
+		}
+		return r.AsData(), nil
+	}, []*variadicOpTestacase{
+		{
+			v:    []node.Data{node.String(""), node.Int(-1)},
+			want: node.String(""),
+		},
+		{
+			v:    []node.Data{node.String("abc"), node.Int(0), node.Int(2)},
+			want: node.String(""),
+		},
+		{
+			v:    []node.Data{node.String("abc"), node.Int(10)},
+			want: node.String(""),
+		},
+		{
+			v:    []node.Data{node.String("abc"), node.Int(1), node.Int(-5)},
+			want: node.String(""),
+		},
+		{
+			v:    []node.Data{node.String("abc"), node.Int(2), node.Int(math.MaxInt64)},
+			want: node.String("bc"),
+		},
+		{
+			v:    []node.Data{node.String("abcd"), node.Int(math.MinInt64), node.Int(2)},
+			want: node.String("ab"),
+		},
+	})
+}
+
 func TestSubstrIndex(t *testing.T) {
 	runVariadicOpTest(t, func(v ...node.Data) (node.Data, error) {
 		xs := DataListToOpList(v...)
@@ -249,6 +286,14 @@ func TestSubstrIndex(t *testing.T) {
 				node.Int(-2),
 			},
 			want: node.String("b.c"),
+		},
+		{
+			v: []node.Data{
+				node.String("a.b.c"),
+				node.String("."),
+				node.Int(math.MinInt64),
+			},
+			want: node.String("a.b.c"),
 		},
 	})
 }

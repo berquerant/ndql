@@ -35,6 +35,11 @@ func parseGenResultMultipleNodes(b []byte) ([]*N, error) {
 	if err := json.Unmarshal(b, &ns); err != nil {
 		return nil, err
 	}
+	for _, n := range ns {
+		if n == nil || n.Map == nil {
+			return nil, errors.New("null element in node array")
+		}
+	}
 	return ns, nil
 }
 

@@ -127,11 +127,17 @@ func (v TreeVisitor) newGeneratorFunction(args []ExprNode, name string, minLen, 
 				}
 				g, err := f(d)
 				if err != nil {
+					if errors.Is(err, ErrUnsafeOperation) || errors.Is(err, capabilities.ErrLimitExceeded) {
+						return nil, err
+					}
 					slog.Warn("generator function failed to create template", logx.Err(err))
 					continue
 				}
 				rv, err := GenerateAndParse(v.ctx, x, g)
 				if err != nil {
+					if errors.Is(err, ErrUnsafeOperation) || errors.Is(err, capabilities.ErrLimitExceeded) {
+						return nil, err
+					}
 					slog.Warn("generator function failed to generate", logx.Err(err))
 					continue
 				}

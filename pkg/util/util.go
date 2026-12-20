@@ -21,13 +21,15 @@ func FailOnError(err error) {
 }
 
 func Must[T any](t T, err error) T {
-	FailOnError(err)
+	if err != nil {
+		panic(err)
+	}
 	return t
 }
 
 func MustOK[T any](t T, ok bool) T {
 	if !ok {
-		Fail(fmt.Sprintf("MustOK: %#v failed", t))
+		panic(fmt.Sprintf("MustOK: %#v failed", t))
 	}
 	return t
 }

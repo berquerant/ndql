@@ -103,7 +103,7 @@ func (n *Node) MarshalJSON() ([]byte, error) {
 func (n *Node) UnmarshalJSON(data []byte) error {
 	d := map[string]*Op{}
 	if err := json.Unmarshal(data, &d); err != nil {
-		return nil
+		return err
 	}
 	m := make(map[string]Data, len(d))
 	for k, v := range d {

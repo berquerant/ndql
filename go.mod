@@ -13,7 +13,6 @@ require (
 	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f
 	golang.org/x/sync v0.25.0
 	golang.org/x/tools v0.53.0
-	mvdan.cc/sh/v3 v3.15.0
 )
 
 require (

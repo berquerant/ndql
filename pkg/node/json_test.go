@@ -43,4 +43,14 @@ func TestJSON(t *testing.T) {
 		}
 		assert.Equal(t, v, n)
 	})
+	t.Run("unmarshal invalid", func(t *testing.T) {
+		for _, bad := range []string{
+			`[1,2,3]`,
+			`"not-an-object"`,
+			`{"nested":{"a":1}}`,
+		} {
+			n := node.New()
+			assert.Error(t, json.Unmarshal([]byte(bad), n), bad)
+		}
+	})
 }
