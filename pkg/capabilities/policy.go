@@ -200,7 +200,7 @@ func (p Policy) Narrow(req Policy) Policy {
 }
 
 // ParseSpecs parses capability specifications (fs, env, exec, delay, hidden, symlinks,
-// sensitive, all, or func:<name>). Each slice element may be comma-separated.
+// sensitive, ignored, all, or func:<name>). Each slice element may be comma-separated.
 func ParseSpecs(specs []string, isKnownFunc func(string) bool) (Policy, error) {
 	var p Policy
 	for _, spec := range specs {

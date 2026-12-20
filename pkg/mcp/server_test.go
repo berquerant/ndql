@@ -55,7 +55,8 @@ func startInMemoryClient(t *testing.T, cfg ndqlmcp.ServerConfig) (*gomcp.ClientS
 	cleanup := func() {
 		_ = session.Close()
 		cancel()
-		<-errCh
+		err := <-errCh
+		_ = err
 	}
 	return session, cleanup
 }

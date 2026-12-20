@@ -202,6 +202,7 @@ func ReadInputFromWalker(w iox.Walker) iter.Seq[*node.Node] {
 func ReadInputFromSource(s iox.Source, noValidate bool) iter.Seq[*node.Node] {
 	return func(yield func(*node.Node) bool) {
 		scanner := bufio.NewScanner(s.AsReadCloser())
+		scanner.Buffer(make([]byte, 0, 64*1024), 10*1024*1024)
 		for scanner.Scan() {
 			var n node.Node
 			b := scanner.Bytes()
@@ -218,6 +219,9 @@ func ReadInputFromSource(s iox.Source, noValidate bool) iter.Seq[*node.Node] {
 			if !yield(&n) {
 				return
 			}
+		}
+		if err := scanner.Err(); err != nil {
+			slog.Warn("Failed to scan input", logx.Err(err))
 		}
 	}
 }

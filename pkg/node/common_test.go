@@ -58,27 +58,6 @@ func (tc binaryOpTestacase) title() string {
 	return fmt.Sprintf("%s_%s", tc.left.Display(), tc.right.Display())
 }
 
-func newFailedBinaryOpTestcases(leftRight ...node.Data) []*binaryOpTestacase {
-	var (
-		i  int
-		xs []*binaryOpTestacase
-	)
-	for i < len(leftRight) {
-		left := leftRight[i]
-		i++
-		if i < len(leftRight) {
-			right := leftRight[i]
-			i++
-			xs = append(xs, &binaryOpTestacase{
-				left:  left,
-				right: right,
-			})
-		}
-		break
-	}
-	return xs
-}
-
 func runBinaryOpTest(t *testing.T, f func(node.Data, node.Data) (node.Data, error), cases ...[]*binaryOpTestacase) {
 	for _, tcs := range cases {
 		for _, tc := range tcs {

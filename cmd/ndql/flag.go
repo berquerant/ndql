@@ -31,7 +31,6 @@ func newConfig(cmd *cobra.Command, args []string) (*config.Config, error) {
 func runMain(cmd *cobra.Command, args []string, mode config.Mode) error {
 	c, err := newConfig(cmd, args)
 	if err != nil {
-		_ = c.Close()
 		return err
 	}
 	c.Args = args

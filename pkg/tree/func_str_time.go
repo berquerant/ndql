@@ -187,7 +187,7 @@ func (v TreeVisitor) funcCallNewTime(args []ExprNode) (NFunction, error) {
 // @document
 // Pause execution for the specified duration (requires `--allow delay`, `--allow func:sleep`, or `--unsafe`).
 func (v TreeVisitor) funcCallSleep(args []ExprNode) (NFunction, error) {
-	return v.newUnaryArgUnaryRetFunction(args, FuncSleep, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.Sleep() }))
+	return v.newUnaryArgUnaryRetFunction(args, FuncSleep, AsUnaryArgUnaryRetNodeDataFunction(func(x *OP) (*OP, error) { return x.SleepContext(v.ctx) }))
 }
 func (v TreeVisitor) funcCallNow(args []ExprNode) (NFunction, error) {
 	return v.newNullaryArgUnaryRetFunction(args, FuncNow, func() (ND, error) { return node.Now().AsData(), nil })

@@ -1,11 +1,13 @@
 package node_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
 	"github.com/berquerant/ndql/pkg/node"
 	"github.com/berquerant/ndql/pkg/util"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestMultiply(t *testing.T) {
@@ -95,5 +97,12 @@ func TestMultiply(t *testing.T) {
 			right: node.Int(2),
 			want:  node.Duration(2 * time.Second),
 		},
+	})
+
+	t.Run("string repeat exceeds limit", func(t *testing.T) {
+		_, err := node.String("a").AsOp().Multiply(node.Int(math.MaxInt64).AsOp())
+		assert.Error(t, err)
+		_, err = node.Int(100_000_000).AsOp().Multiply(node.String("abcd").AsOp())
+		assert.Error(t, err)
 	})
 }

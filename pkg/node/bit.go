@@ -1,6 +1,6 @@
 package node
 
-import "github.com/berquerant/ndql/pkg/util"
+import "math"
 
 func (v *Op) BitNot() (*Op, error) {
 	if d, ok := v.Int(); ok {
@@ -41,7 +41,13 @@ func (v *Op) LeftShift(other *Op) (*Op, error) {
 		if e, ok := other.Int(); ok {
 			x := e.Raw()
 			if x < 0 {
-				return v.RightShift(util.Must(other.Not()))
+				if x == math.MinInt64 || -x >= 64 {
+					return Int(d.Raw() >> 63).AsOp(), nil
+				}
+				return Int(d.Raw() >> (-x)).AsOp(), nil
+			}
+			if x >= 64 {
+				return Int(0).AsOp(), nil
 			}
 			return Int(d.Raw() << x).AsOp(), nil
 		}
@@ -54,7 +60,13 @@ func (v *Op) RightShift(other *Op) (*Op, error) {
 		if e, ok := other.Int(); ok {
 			x := e.Raw()
 			if x < 0 {
-				return v.LeftShift(util.Must(other.Not()))
+				if x == math.MinInt64 || -x >= 64 {
+					return Int(0).AsOp(), nil
+				}
+				return Int(d.Raw() << (-x)).AsOp(), nil
+			}
+			if x >= 64 {
+				return Int(d.Raw() >> 63).AsOp(), nil
 			}
 			return Int(d.Raw() >> x).AsOp(), nil
 		}

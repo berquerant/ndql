@@ -19,7 +19,7 @@ type Walker interface {
 }
 
 type WalkerEntry struct {
-	Path    string // rel path
+	Path    string // emitted path (root-relative when EmitRelativePaths is set; otherwise joined with baseDir/root or verbatim from reader)
 	Size    int64
 	Mode    fs.FileMode
 	ModTime time.Time
@@ -116,6 +116,9 @@ func (w *ReaderWalker) Walk() iter.Seq[*WalkerEntry] {
 				return
 			}
 		}
+		if err := scanner.Err(); err != nil {
+			slog.Warn("ReaderWalker", logx.Err(err))
+		}
 	}
 }
 
@@ -146,7 +149,8 @@ func (w PathWalker) Walk() iter.Seq[*WalkerEntry] {
 		count := 0
 		_ = filepath.WalkDir(w.root, func(path string, d fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
-				return walkErr
+				slog.Warn("PathWalker", slog.String("path", path), logx.Err(walkErr))
+				return nil
 			}
 			rel, relErr := filepath.Rel(w.root, path)
 			if relErr != nil {

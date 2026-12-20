@@ -25,9 +25,9 @@ func ProfileCLISafe() Policy {
 }
 
 // ProfileMCPMetadata returns a least-privilege metadata-only policy for an MCP server.
-// File content reading (grep), @file/@stdin expansion, hidden files, symlinks, and sensitive files
-// are all disabled, host paths are redacted to root-relative paths, and tight resource
-// budgets are applied.
+// File content reading (grep), @file/@stdin expansion, --index sources, hidden files,
+// symlinks, sensitive files, and .gitignore-ignored files are all disabled, host paths
+// are redacted to root-relative paths, and tight resource budgets are applied.
 func ProfileMCPMetadata() Policy {
 	return Policy{
 		Caps: CapNone,

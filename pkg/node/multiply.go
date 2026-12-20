@@ -41,6 +41,8 @@ func (v *Op) multiplyFloat(d Float, other *Op) (*Op, error) {
 	return nil, unavailable("Multiply", v, other)
 }
 
+const maxStringRepeatBytes = 10 << 20
+
 func (v *Op) multiplyInt(d Int, other *Op) (*Op, error) {
 	switch e := other.data.(type) {
 	case Float, Duration:
@@ -48,8 +50,12 @@ func (v *Op) multiplyInt(d Int, other *Op) (*Op, error) {
 	case Int:
 		return Int(util.Multiply(d, e)).AsOp(), nil
 	case String:
-		if c := int(d.Raw()); c > 0 {
-			return String(strings.Repeat(e.Raw(), c)).AsOp(), nil
+		if c := d.Raw(); c > 0 {
+			s := e.Raw()
+			if len(s) > 0 && c > maxStringRepeatBytes/int64(len(s)) {
+				return nil, withUnavailable("Multiply", []*Op{v, other}, "repeated string exceeds max size %d bytes", maxStringRepeatBytes)
+			}
+			return String(strings.Repeat(s, int(c))).AsOp(), nil
 		}
 		return Default().String().AsOp(), nil
 	}

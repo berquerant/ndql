@@ -16,7 +16,7 @@ Zero-dependency, hand-written SQL lexer, recursive-descent / Pratt parser, and A
 | `ast.go`, `ast_pred.go` | `Visitor`, `ASTNode`, `StmtNode`, `ExprNode`, and 17 concrete AST node types with nil-safe `Accept` traversal and readable enum JSON marshaling. |
 | `parser.go`, `parser_expr.go` | Internal `parseSQL` implementing recursive-descent statement parsing, Pratt expression parsing, and recursion depth limiting (`maxParseDepth = 256`). |
 | `parse.go` | Public `Parser` interface, `Node` (`= StmtNode`), `Result`, `SQLParser` (`NewSQLParser`), and sentinel `ErrParse`. |
-| `dump.go` | Public `Dump` and `DumpMode` (`DumpModeText`, `DumpModeVerbose`) backed by internal `treeDumper`, used by `ndql dryrun`. |
+| `dump.go` | Public `Dump` and `DumpMode` (`DumpModeText`, `DumpModeVerbose`) backed by internal `treeDumper`, used by `ndql dry`. |
 
 ## Supported Grammar
 

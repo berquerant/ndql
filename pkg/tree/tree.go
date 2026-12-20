@@ -43,15 +43,14 @@ func AsChan(ctx context.Context, it NIter, n ASTNode, concurrency int, recvC cha
 	if concurrency < 1 {
 		concurrency = 1
 	}
-	function, err := NewTreeVisitor(ctx, opts...).Visit(n)
-	if err != nil {
-		return err
-	}
-
 	var (
 		sendC    = make(chan *N, 100)
 		eg, eCtx = errgroup.WithContext(ctx)
 	)
+	function, err := NewTreeVisitor(eCtx, opts...).Visit(n)
+	if err != nil {
+		return err
+	}
 	for range concurrency {
 		eg.Go(func() error {
 			for x := range sendC {

@@ -45,6 +45,9 @@ type Config struct {
 }
 
 func (c *Config) Close() error {
+	if c == nil {
+		return nil
+	}
 	if x := c.Sources; x != nil {
 		return x.Close()
 	}

@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"log/slog"
 	"time"
 )
@@ -139,6 +140,10 @@ func (v *Op) NewTime(param ...*Op) (*Op, error) {
 }
 
 func (v *Op) Sleep() (*Op, error) {
+	return v.SleepContext(context.Background())
+}
+
+func (v *Op) SleepContext(ctx context.Context) (*Op, error) {
 	var x time.Duration
 	switch d := v.data.(type) {
 	case Float:
@@ -151,6 +156,15 @@ func (v *Op) Sleep() (*Op, error) {
 		return nil, unavailable("Sleep", v)
 	}
 	slog.Debug("Sleep", slog.Duration("duration", x))
-	time.Sleep(x)
-	return Int(0).AsOp(), nil
+	if x <= 0 {
+		return Int(0).AsOp(), nil
+	}
+	timer := time.NewTimer(x)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return Int(0).AsOp(), nil
+	}
 }

@@ -1,7 +1,6 @@
 package tree
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -27,15 +26,17 @@ import (
 // ### envor
 // os.Getenv with default value, like 'envor "KEY" "default_value"'.
 type StringGenTemplate struct {
-	text     string
-	allowEnv bool
+	text           string
+	allowEnv       bool
+	maxOutputBytes int64
 }
 
 func NewStringGenTemplate(text string, opts ...Option) *StringGenTemplate {
 	o := newOptions(opts...)
 	return &StringGenTemplate{
-		text:     text,
-		allowEnv: o.Policy.AllowEnv(),
+		text:           text,
+		allowEnv:       o.Policy.AllowEnv(),
+		maxOutputBytes: o.Policy.Limits.MaxOutputBytes,
 	}
 }
 
@@ -48,7 +49,10 @@ const (
 
 var _ GenTemplate = &StringGenTemplate{}
 
-func (g StringGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
+func (g StringGenTemplate) Generate(ctx context.Context, n *N) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	cache := safeStringGenTemplateCache
 	if g.allowEnv {
 		cache = stringGenTemplateCache
@@ -57,11 +61,11 @@ func (g StringGenTemplate) Generate(_ context.Context, n *N) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: cannot get text template", errors.Join(ErrGenTemplate, err))
 	}
-	var out bytes.Buffer
+	out := limitedBuffer{limit: g.maxOutputBytes}
 	if err := t.Execute(&out, NodeAsStructuredMap(n)); err != nil {
 		return nil, fmt.Errorf("%w: failed to execute", errors.Join(ErrGenTemplate, err))
 	}
-	return out.Bytes(), nil
+	return out.buf.Bytes(), nil
 }
 
 var (

@@ -106,3 +106,10 @@ x=3`),
 		})
 	}
 }
+
+func TestParseGenResultNullElements(t *testing.T) {
+	for _, raw := range []string{`[null]`, `[{"x":1},null]`} {
+		_, err := tree.ParseGenResult([]byte(raw))
+		assert.ErrorIs(t, err, tree.ErrParseGenResult, raw)
+	}
+}
