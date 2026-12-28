@@ -6,7 +6,7 @@ set -o pipefail
 readonly d="$(cd "$(dirname "$0")" || exit 1 ; pwd)"
 
 go_licenses() {
-    mise x -- go-licenses "$@"
+    go tool go-licenses "$@"
 }
 
 readonly ignore='--ignore "github.com/berquerant/ndql/"'

@@ -938,8 +938,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## golang.org/x/mod/semver
 
 * Name: golang.org/x/mod/semver
-* Version: v0.43.0
-* License: [BSD-3-Clause](https://cs.opensource.google/go/x/mod/+/v0.43.0:LICENSE)
+* Version: v0.44.0
+* License: [BSD-3-Clause](https://cs.opensource.google/go/x/mod/+/v0.44.0:LICENSE)
 
 ```
 Copyright 2009 The Go Authors.
@@ -1043,8 +1043,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## golang.org/x/sys/cpu
 
 * Name: golang.org/x/sys/cpu
-* Version: v0.50.0
-* License: [BSD-3-Clause](https://cs.opensource.google/go/x/sys/+/v0.50.0:LICENSE)
+* Version: v0.51.0
+* License: [BSD-3-Clause](https://cs.opensource.google/go/x/sys/+/v0.51.0:LICENSE)
 
 ```
 Copyright 2009 The Go Authors.
@@ -1113,8 +1113,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## golang.org/x/tools
 
 * Name: golang.org/x/tools
-* Version: v0.53.0
-* License: [BSD-3-Clause](https://cs.opensource.google/go/x/tools/+/v0.53.0:LICENSE)
+* Version: v0.54.0
+* License: [BSD-3-Clause](https://cs.opensource.google/go/x/tools/+/v0.54.0:LICENSE)
 
 ```
 Copyright 2009 The Go Authors.
