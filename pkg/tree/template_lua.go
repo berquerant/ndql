@@ -1,6 +1,7 @@
 package tree
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"github.com/berquerant/ndql/pkg/cachex"
 	"github.com/berquerant/ndql/pkg/util"
 	lua "github.com/yuin/gopher-lua"
+	"github.com/yuin/gopher-lua/parse"
 )
 
 //
@@ -40,7 +42,13 @@ const (
 	// luaGenTemplateGlobalNodeTable = "N"
 )
 
-var luaGenTemplateCache = util.Must(cachex.NewLuaCache())
+var luaGenTemplateCache = util.Must(cachex.NewLRU(100, func(text string) (*lua.FunctionProto, error) {
+	chunk, err := parse.Parse(bytes.NewBufferString(text), "script.lua")
+	if err != nil {
+		return nil, err
+	}
+	return lua.Compile(chunk, "script.lua")
+}))
 
 func (g LuaGenTemplate) Generate(ctx context.Context, n *N) ([]byte, error) {
 	proto, err := luaGenTemplateCache.Get(g.script)

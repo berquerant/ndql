@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 
 	"github.com/berquerant/ndql/pkg/cachex"
 	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/util"
+	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/vm"
 )
 
@@ -40,7 +42,9 @@ func NewExprGenTemplate(expr string, opts ...Option) *ExprGenTemplate {
 
 var _ GenTemplate = &ExprGenTemplate{}
 
-var exprGenTemplateCache = util.Must(cachex.NewExprCache())
+var exprGenTemplateCache = util.Must(cachex.NewLRU(100, func(text string) (*vm.Program, error) {
+	return expr.Compile(text, expr.AsKind(reflect.String))
+}))
 
 const (
 	exprGenTemplateEnvKey  = "e"

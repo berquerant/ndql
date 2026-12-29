@@ -1,4 +1,3 @@
-// Package cachex provides a generic LRU in-memory cache and pre-configured
-// caches for text templates, content-addressed temporary files, compiled expr
-// programs, and Lua bytecode.
+// Package cachex provides a concurrency-safe generic LRU in-memory cache
+// implemented using only the Go standard library.
 package cachex

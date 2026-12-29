@@ -68,12 +68,18 @@ func (g StringGenTemplate) Generate(ctx context.Context, n *N) ([]byte, error) {
 	return out.buf.Bytes(), nil
 }
 
+func newTextTemplateCache(fm template.FuncMap) *cachex.LRU[string, *template.Template] {
+	return util.Must(cachex.NewLRU(100, func(text string) (*template.Template, error) {
+		return template.New(util.Hash(text)).Funcs(fm).Parse(text)
+	}))
+}
+
 var (
-	safeStringGenTemplateCache = util.Must(cachex.NewTextTemplateCache(template.FuncMap{}))
-	stringGenTemplateCache     = util.Must(cachex.NewTextTemplateCache(template.FuncMap{
+	safeStringGenTemplateCache = newTextTemplateCache(template.FuncMap{})
+	stringGenTemplateCache     = newTextTemplateCache(template.FuncMap{
 		genTemplateFuncEnv:   os.Getenv,
 		genTemplateFuncEnvOr: genTemplateEnvOr,
 		// genTemplateFuncGetOr: genTemplateGetOr,
 		// genTemplateFuncGet:   genTemplateGet,
-	}))
+	})
 )

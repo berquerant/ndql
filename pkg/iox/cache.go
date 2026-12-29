@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/berquerant/cache"
+	"github.com/berquerant/ndql/pkg/cachex"
 	"github.com/berquerant/ndql/pkg/capabilities"
 	"github.com/berquerant/ndql/pkg/logx"
 	"github.com/berquerant/ndql/pkg/util"
@@ -35,7 +35,7 @@ type ContentCache interface {
 type FileContentCache struct {
 	policy  capabilities.Policy
 	matcher *capabilities.PathMatcher
-	c       *cache.LRU[string, []byte]
+	c       *cachex.LRU[string, []byte]
 }
 
 func NewFileContentCache(opts ...WalkOption) *FileContentCache {
@@ -45,7 +45,7 @@ func NewFileContentCache(opts ...WalkOption) *FileContentCache {
 		policy:  o.policy,
 		matcher: matcher,
 	}
-	fc.c = util.Must(cache.NewLRU(contentCacheSize, fc.readHostFile))
+	fc.c = util.Must(cachex.NewLRU(contentCacheSize, fc.readHostFile))
 	return fc
 }
 
@@ -99,7 +99,7 @@ type RootFileContentCache struct {
 	singleFile string
 	policy     capabilities.Policy
 	matcher    *capabilities.PathMatcher
-	c          *cache.LRU[string, []byte]
+	c          *cachex.LRU[string, []byte]
 }
 
 var _ ContentCache = &RootFileContentCache{}
@@ -117,7 +117,7 @@ func NewRootFileContentCache(root *os.Root, baseDir, singleFile string, opts ...
 		policy:     o.policy,
 		matcher:    matcher,
 	}
-	rc.c = util.Must(cache.NewLRU(contentCacheSize, rc.readConfinedFile))
+	rc.c = util.Must(cachex.NewLRU(contentCacheSize, rc.readConfinedFile))
 	return rc
 }
 

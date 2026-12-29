@@ -7,7 +7,7 @@ Regular expression LRU compilation cache and SQL `LIKE` pattern-to-regexp conver
 | File | Responsibility |
 |---|---|
 | `doc.go` | Package comment for `go doc`. |
-| `cache.go` | `Compile` backed by a 50-entry `cache.LRU[string, *regexp.Regexp]`. |
+| `cache.go` | `Compile` backed by a 50-entry `cachex.LRU[string, *regexp.Regexp]`. |
 | `like.go` | `LikeToRegexpString` and `LikeToRegexpStringDefault` converting SQL `LIKE` wildcards (`%`, `_`) with escape handling into Go regexp strings. |
 
 ## Key API
