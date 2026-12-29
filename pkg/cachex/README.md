@@ -1,31 +1,30 @@
 # pkg/cachex
 
-Generic LRU in-memory cache wrapper and pre-configured caches for templates, temporary files, `expr` programs, and Lua bytecode used by `ndql`.
+Concurrency-safe generic LRU in-memory cache implemented using only the Go standard library.
 
 ## File Layout
 
 | File | Responsibility |
 |---|---|
 | `doc.go` | Package comment for `go doc`. |
-| `hash.go` | Generic `Cache[T]` backed by a 100-entry `cache.LRU[string, T]` and factory constructors (`NewCache`, `NewTextTemplateCache`, `NewTmpFileCache`, `NewExprCache`, `NewLuaCache`). |
+| `lru.go` | Generic `LRU[K comparable, V any]` backed by `sync.Mutex`, `map[K]*list.Element`, and `container/list`, plus `NewLRU`, `ErrInvalidSize`, and `ErrNoSource`. |
+| `lru_test.go` | Table-driven unit tests covering validation, hit/miss/eviction order, size 1, non-cached errors, and concurrent access. |
 
 ## Key API
 
-- `NewCache[T](f func(string) (T, error)) (*Cache[T], error)`: Creates a 100-entry LRU cache populated on miss by `f`.
-- `(*Cache[T]).Get(key string) (T, error)`: Returns the cached value for `key` or computes and caches it.
-- `NewTextTemplateCache(fm template.FuncMap)`: Caches parsed `text/template.Template` instances keyed by template source.
-- `NewTmpFileCache(root string)`: Writes content-addressed temporary files under `root` (named by `util.Hash(text)`) and caches their paths.
-- `NewExprCache()`: Caches compiled `expr-lang/expr` `*vm.Program` instances expecting string output.
-- `NewLuaCache()`: Caches compiled `gopher-lua` `*lua.FunctionProto` bytecode chunks.
+- `ErrInvalidSize`: Returned by `NewLRU` when `size < 1`.
+- `ErrNoSource`: Returned by `NewLRU` when `source == nil`.
+- `NewLRU[K comparable, V any](size int, source func(K) (V, error)) (*LRU[K, V], error)`: Creates a fixed-capacity LRU cache populated on miss by `source`. Errors returned by `source` are not cached.
+- `(*LRU[K, V]).Get(key K) (V, error)`: Returns the cached value for `key` (moving it to the front) or calls `source(key)` and stores the result, evicting the least recently used entry when capacity is exceeded.
 
 ## Usage
 
 ```go
-exprCache, err := cachex.NewExprCache()
+reCache, err := cachex.NewLRU(50, regexp.Compile)
 if err != nil {
 	return err
 }
-prog, err := exprCache.Get(`path + ":" + string(size)`)
+re, err := reCache.Get(`^foo.*bar$`)
 ```
 
 Run package tests with the race detector:
